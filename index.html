@@ -225,6 +225,16 @@ let driverMobileSearch="";
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
+// Remove Google Maps search/link fragments so only the human-readable address is saved and sent to drivers.
+function cleanDutyAddress(value){
+  let address=String(value??"").replace(/\r/g, "\n");
+  address=address.replace(/\s*(?:Google\s*Maps|Maps)\s*:\s*https?:\/\/[^\s]+/ig, "");
+  address=address.replace(/\s+https?:\/\/(?:www\.)?(?:google\.[^\s/]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)[^\s]*/ig, "");
+  address=address.replace(/\s+\/search\/\?[^\s]*/ig, "");
+  address=address.replace(/\s+\?api=1&query=[^\s]*/ig, "");
+  return address.replace(/[ \t]+/g," ").replace(/\n{2,}/g,"\n").trim().replace(/[ ,;:-]+$/,"");
+}
+
 
 window.showPage=function(p){page=p;["dashboard","duty","drivers","open","accepted","all","history"].forEach(x=>{const el=$("nav-"+x);if(el)el.classList.toggle("active",x===p);const mb=$("mb-"+x);if(mb)mb.classList.toggle("active",x===p);});render();window.scrollTo({top:0,behavior:"smooth"});};
 window.toggleMenu=function(){$("sideMenu").classList.toggle("open");$("menuBackdrop").classList.toggle("open");};
@@ -640,7 +650,7 @@ function allDutyCard(d){
   const cls=s==="OPEN"?"openState":(s==="ACCEPTED"||s==="STARTED")?"acceptedState":"";
   return `<div class="duty allDutyCard ${cls}">
     <div class="row"><b>🚕 DUTY</b><span class="badge ${s==="OPEN"?"open":"accepted"}">${esc(s)}</span></div>
-    <div class="route"><div>📍 ${esc(d.pickup||"-")}</div><div>🏁 ${esc(d.drop||"-")}</div></div>
+    <div class="route"><div>📍 ${esc(cleanDutyAddress(d.pickup)||"-")}</div><div>🏁 ${esc(cleanDutyAddress(d.drop)||"-")}</div></div>
     <div class="muted">📅 ${esc(d.date||"-")} &nbsp; ⏰ ${esc(d.time||"-")}<br>🚘 ${esc(d.vehicle||"-")} &nbsp; 📏 ${Number(d.km||0)} KM<br>💰 Amount: ₹${Number(d.amount||0)}</div>
     ${s!=="OPEN"?`<div class="notice">👨‍✈️ <b>${esc(name)}</b><br>📱 ${esc(mobile)}<br>🆔 ${esc(d.acceptedDriverId||d.driverId||dr?.driverId||"-")}</div>`:`<div class="notice">🟢 Waiting for a driver to accept</div>`}
     ${(d.specialService||d.note)?`<div class="notice">⭐ ${esc(d.specialService||d.note)}</div>`:""}
@@ -666,7 +676,7 @@ function renderOpen(){
 function openDutyCard(d){
   return `<div class="duty">
     <div class="row"><b>DUTY</b><span class="badge open">OPEN</span></div>
-    <div class="route"><div>📍 ${esc(d.pickup)}</div><div>🏁 ${esc(d.drop)}</div></div>
+    <div class="route"><div>📍 ${esc(cleanDutyAddress(d.pickup))}</div><div>🏁 ${esc(cleanDutyAddress(d.drop))}</div></div>
     <div class="muted">📅 ${esc(d.date||"-")} &nbsp; ⏰ ${esc(d.time||"-")}<br>
     🚕 ${esc(d.vehicle||"-")} &nbsp; 📏 ${Number(d.km||0)} KM</div>
     <div class="money">₹${Number(d.amount||0)}</div>
@@ -699,8 +709,8 @@ window.editDuty=async function(id){
 
   try{
     await updateDoc(doc(db,"duties",id),{
-      pickup:pickup.trim(),
-      drop:drop.trim(),
+      pickup:cleanDutyAddress(pickup),
+      drop:cleanDutyAddress(drop),
       date:normalizeDate(date.trim()),
       time:time.trim(),
       vehicle:vehicle.trim(),
@@ -742,7 +752,7 @@ function acceptedCard(d){
 
   return `<div class="duty">
     <div class="row"><b>${esc(name)}</b><span class="badge accepted">${esc(statusOf(d))}</span></div>
-    <div class="route"><div>📍 ${esc(d.pickup)}</div><div>🏁 ${esc(d.drop)}</div></div>
+    <div class="route"><div>📍 ${esc(cleanDutyAddress(d.pickup))}</div><div>🏁 ${esc(cleanDutyAddress(d.drop))}</div></div>
     <div class="muted">📅 ${esc(d.date||"-")} &nbsp; ⏰ ${esc(d.time||"-")}<br>
     📱 ${esc(mobile)}<br>
     🚘 Vehicle: ${esc(vid)} - ${esc(vm)}<br>
@@ -786,7 +796,7 @@ function historyCard(h){
       <b>${esc(h.driverName||h.acceptedBy||"Driver")}</b>
       <span class="badge ${cls}">${esc(type)}</span>
     </div>
-    <div class="route"><div>📍 ${esc(h.pickup||"-")}</div><div>🏁 ${esc(h.drop||"-")}</div></div>
+    <div class="route"><div>📍 ${esc(cleanDutyAddress(h.pickup)||"-")}</div><div>🏁 ${esc(cleanDutyAddress(h.drop)||"-")}</div></div>
     <div class="muted">📱 ${esc(h.driverMobile||h.mobile||"-")}<br>
     📅 ${esc(h.date||"-")} &nbsp; ⏰ ${esc(h.time||"-")}<br>
     🚕 ${esc(h.vehicle||"-")} &nbsp; 📏 ${Number(h.km||0)} KM</div>
@@ -803,8 +813,8 @@ function historyCard(h){
 
 async function createDuty(){
   try{
-    const pickup=$("pickup").value.trim();
-    const drop=$("drop").value.trim();
+    const pickup=cleanDutyAddress($("pickup").value);
+    const drop=cleanDutyAddress($("drop").value);
     const date=normalizeDate($("date").value.trim());
     const time=$("time").value;
     const vehicle=$("vehicle").value;
@@ -1733,8 +1743,8 @@ window.runDutyOCR=async function(){
     ocrSet('ocrTime',x.time);
     ocrSet('ocrKm',x.km);
     ocrSet('ocrAmount',x.amount);
-    ocrSet('ocrPickup',x.pickup);
-    ocrSet('ocrDrop',x.drop);
+    ocrSet('ocrPickup',cleanDutyAddress(x.pickup));
+    ocrSet('ocrDrop',cleanDutyAddress(x.drop));
     ocrSet('ocrHours',x.hours);
     ocrSet('ocrSpecial',x.special);
 
@@ -1756,8 +1766,8 @@ window.runDutyOCR=async function(){
 
 window.createDutyFromOCR=async function(){
   try{
-    const pickup=$('ocrPickup').value.trim();
-    const drop=$('ocrDrop').value.trim();
+    const pickup=cleanDutyAddress($('ocrPickup').value);
+    const drop=cleanDutyAddress($('ocrDrop').value);
     const date=normalizeDate($('ocrDate').value.trim());
     const time=$('ocrTime').value.trim();
     const vehicle=$('ocrVehicle').value;
