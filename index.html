@@ -351,6 +351,7 @@ function renderDuty(){
         <div class="field"><label>PARKING ₹</label><input id="parking" type="number" min="0" step="0.01" placeholder="Parking amount"></div>
         <div class="field"><label>PERMIT ₹</label><input id="permit" type="number" min="0" step="0.01" placeholder="Permit amount"></div>
         <div class="field"><label>COMMISSION ₹</label><input id="commission" type="number" min="0" step="0.01" placeholder="Commission"></div>
+        <div class="field"><label>PAY ADVANCE TO CONFIRM BOOKING ₹</label><input id="advanceAmount" type="number" min="0" step="0.01" placeholder="Advance amount"></div>
         <div class="field"><label>LOCAL RENTAL HOURS</label><input id="rentalHours" type="number" min="1" placeholder="Only for Local Rental"></div>
         <div class="field"><label>SPECIAL SERVICE / NOTE</label><input id="specialService" placeholder="Optional — shown to driver"></div>
       </div>
@@ -661,7 +662,8 @@ function dutyCostDetails(d){
     ["Toll",d.toll?`₹${Number(d.toll)}`:""],
     ["Parking",d.parking?`₹${Number(d.parking)}`:""],
     ["Permit",d.permit?`₹${Number(d.permit)}`:""],
-    ["Commission",d.commission?`₹${Number(d.commission)}`:""]
+    ["Commission",d.commission?`₹${Number(d.commission)}`:""],
+    ["PAY ADVANCE TO CONFIRM BOOKING",d.advanceAmount!=null && d.advanceAmount!==""?`₹${Number(d.advanceAmount)}`:""]
   ].filter(x=>x[1]!=="");
   if(!rows.length)return "";
   return `<div class="notice" style="margin-top:9px"><b>📋 DUTY SPECIFICATIONS</b><div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:8px">${rows.map(([k,v])=>`<span>${k}</span><b>${esc(v)}</b>`).join("")}</div></div>`;
@@ -735,6 +737,7 @@ window.editDuty=async function(id){
   const parking=Number(prompt("Parking ₹:",d.parking||0)); if(!Number.isFinite(parking)||parking<0){alert("Invalid Parking");return;}
   const permit=Number(prompt("Permit ₹:",d.permit||0)); if(!Number.isFinite(permit)||permit<0){alert("Invalid Permit");return;}
   const commission=Number(prompt("Commission ₹:",d.commission||0)); if(!Number.isFinite(commission)||commission<0){alert("Invalid Commission");return;}
+  const advanceAmount=Number(prompt("PAY ADVANCE TO CONFIRM BOOKING ₹:",d.advanceAmount||0)); if(!Number.isFinite(advanceAmount)||advanceAmount<0){alert("Invalid Advance Amount");return;}
   const specialService=prompt("Special Service / Note:",d.specialService||d.note||""); if(specialService===null)return;
 
   if(!pickup.trim()||!date.trim()||!time.trim()||!km){alert("Pickup, Date, Time and KM are required.");return;}
@@ -748,7 +751,7 @@ window.editDuty=async function(id){
       vehicle:vehicle.trim(),
       km,
       amount,
-      perKmRate,driverBata,toll,parking,permit,commission,
+      perKmRate,driverBata,toll,parking,permit,commission,advanceAmount,
       specialService:specialService.trim(),
       note:specialService.trim(),
       updatedAt:serverTimestamp(),
@@ -860,6 +863,7 @@ async function createDuty(){
     const parking=Number($("parking").value||0);
     const permit=Number($("permit").value||0);
     const commission=Number($("commission").value||0);
+    const advanceAmount=Number($("advanceAmount").value||0);
     const rentalHours=Number($("rentalHours").value||0);
     const specialService=$("specialService").value.trim();
 
@@ -874,7 +878,7 @@ async function createDuty(){
 
     await addDoc(collection(db,"duties"),{
       dutyType, rentalHours:dutyType==="LOCAL RENTAL"?rentalHours:0,
-      pickup,drop,date,time,vehicle,km,amount,perKmRate,driverBata,toll,parking,permit,commission,specialService,
+      pickup,drop,date,time,vehicle,km,amount,perKmRate,driverBata,toll,parking,permit,commission,advanceAmount,specialService,
       note:specialService,status:"OPEN",
       acceptedBy:"",acceptedDriverId:"",acceptedByUid:"",
       driverId:"",driverName:"",driverMobile:"",
