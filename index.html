@@ -347,9 +347,9 @@ function renderDuty(){
         <div class="field"><label>AMOUNT ₹</label><input id="amount" type="number" min="0" placeholder="Amount"></div>
         <div class="field"><label>PER KM RATE ₹</label><input id="perKmRate" type="number" min="0" step="0.01" placeholder="Rate per KM"></div>
         <div class="field"><label>DRIVER BATA ₹</label><input id="driverBata" type="number" min="0" step="0.01" placeholder="Driver Bata"></div>
-        <div class="field"><label>TOLL ₹</label><input id="toll" type="number" min="0" step="0.01" placeholder="Toll amount"></div>
-        <div class="field"><label>PARKING ₹</label><input id="parking" type="number" min="0" step="0.01" placeholder="Parking amount"></div>
-        <div class="field"><label>PERMIT ₹</label><input id="permit" type="number" min="0" step="0.01" placeholder="Permit amount"></div>
+        <div class="field"><label>TOLL ₹</label><input id="toll" type="number" min="0" step="0.01" placeholder="Amount (optional)"><select id="tollMode"><option value="EXTRA">Extra</option><option value="INCLUDED">Included</option></select></div>
+        <div class="field"><label>PARKING ₹</label><input id="parking" type="number" min="0" step="0.01" placeholder="Amount (optional)"><select id="parkingMode"><option value="EXTRA">Extra</option><option value="INCLUDED">Included</option></select></div>
+        <div class="field"><label>PERMIT ₹</label><input id="permit" type="number" min="0" step="0.01" placeholder="Amount (optional)"><select id="permitMode"><option value="EXTRA">Extra</option><option value="INCLUDED">Included</option></select></div>
         <div class="field"><label>COMMISSION ₹</label><input id="commission" type="number" min="0" step="0.01" placeholder="Commission"></div>
         <div class="field"><label>PAY ADVANCE TO CONFIRM BOOKING ₹</label><input id="advanceAmount" type="number" min="0" step="0.01" placeholder="Advance amount"></div>
         <div class="field"><label>LOCAL RENTAL HOURS</label><input id="rentalHours" type="number" min="1" placeholder="Only for Local Rental"></div>
@@ -736,6 +736,9 @@ window.editDuty=async function(id){
   const toll=Number(prompt("Toll ₹:",d.toll||0)); if(!Number.isFinite(toll)||toll<0){alert("Invalid Toll");return;}
   const parking=Number(prompt("Parking ₹:",d.parking||0)); if(!Number.isFinite(parking)||parking<0){alert("Invalid Parking");return;}
   const permit=Number(prompt("Permit ₹:",d.permit||0)); if(!Number.isFinite(permit)||permit<0){alert("Invalid Permit");return;}
+  const tollMode=prompt("Toll mode: INCLUDED or EXTRA",d.tollMode||"EXTRA"); if(tollMode===null)return;
+  const parkingMode=prompt("Parking mode: INCLUDED or EXTRA",d.parkingMode||"EXTRA"); if(parkingMode===null)return;
+  const permitMode=prompt("Permit mode: INCLUDED or EXTRA",d.permitMode||"EXTRA"); if(permitMode===null)return;
   const commission=Number(prompt("Commission ₹:",d.commission||0)); if(!Number.isFinite(commission)||commission<0){alert("Invalid Commission");return;}
   const advanceAmount=Number(prompt("PAY ADVANCE TO CONFIRM BOOKING ₹:",d.advanceAmount||0)); if(!Number.isFinite(advanceAmount)||advanceAmount<0){alert("Invalid Advance Amount");return;}
   const specialService=prompt("Special Service / Note:",d.specialService||d.note||""); if(specialService===null)return;
@@ -751,7 +754,7 @@ window.editDuty=async function(id){
       vehicle:vehicle.trim(),
       km,
       amount,
-      perKmRate,driverBata,toll,parking,permit,commission,advanceAmount,
+      perKmRate,driverBata,toll,parking,permit,tollMode:tollMode.toUpperCase()==="INCLUDED"?"INCLUDED":"EXTRA",parkingMode:parkingMode.toUpperCase()==="INCLUDED"?"INCLUDED":"EXTRA",permitMode:permitMode.toUpperCase()==="INCLUDED"?"INCLUDED":"EXTRA",commission,advanceAmount,
       specialService:specialService.trim(),
       note:specialService.trim(),
       updatedAt:serverTimestamp(),
@@ -862,6 +865,9 @@ async function createDuty(){
     const toll=Number($("toll").value||0);
     const parking=Number($("parking").value||0);
     const permit=Number($("permit").value||0);
+    const tollMode=$("tollMode").value;
+    const parkingMode=$("parkingMode").value;
+    const permitMode=$("permitMode").value;
     const commission=Number($("commission").value||0);
     const advanceAmount=Number($("advanceAmount").value||0);
     const rentalHours=Number($("rentalHours").value||0);
@@ -878,7 +884,7 @@ async function createDuty(){
 
     await addDoc(collection(db,"duties"),{
       dutyType, rentalHours:dutyType==="LOCAL RENTAL"?rentalHours:0,
-      pickup,drop,date,time,vehicle,km,amount,perKmRate,driverBata,toll,parking,permit,commission,advanceAmount,specialService,
+      pickup,drop,date,time,vehicle,km,amount,perKmRate,driverBata,toll,parking,permit,tollMode,parkingMode,permitMode,commission,advanceAmount,specialService,
       note:specialService,status:"OPEN",
       acceptedBy:"",acceptedDriverId:"",acceptedByUid:"",
       driverId:"",driverName:"",driverMobile:"",
@@ -1467,6 +1473,8 @@ const OCR_CSS = `
   font-weight:800;
   margin:8px 0
 }
+.ocrSpecSection{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;border:1px solid #dbe4f2;border-radius:14px;background:#f7f9ff}
+.ocrSpecHeading{grid-column:1/-1;margin:0;color:#23385f;font-size:14px;font-weight:900}
 .ocrText{
   font-size:11px;
   color:#64748b;
@@ -1480,6 +1488,7 @@ const OCR_CSS = `
 @media(max-width:650px){
   .ocrGrid{grid-template-columns:1fr}
   .ocrGrid .full{grid-column:auto}
+  .ocrSpecSection{grid-template-columns:1fr}
 }
 `;
 
@@ -1571,6 +1580,13 @@ Upload a duty screenshot. OCR reads the useful duty details; check them and crea
 <label>SPECIAL SERVICE / NOTE</label>
 <input id="ocrSpecial" placeholder="Optional — shown to driver">
 </div>
+<div id="ocrSpecificationSection" class="ocrSpecSection" style="display:none"><h3 class="ocrSpecHeading">DUTY SPECIFICATIONS — FILL AFTER OCR</h3><div class="ocrField full"><label>PAY ADVANCE TO CONFIRM BOOKING ₹</label><input id="ocrAdvanceAmount" type="number" min="0" step="0.01" placeholder="Enter advance amount (e.g. 1)"></div>
+<div class="ocrField"><label>PER KM RATE ₹</label><input id="ocrPerKmRate" type="number" min="0" step="0.01" placeholder="Optional"></div>
+<div class="ocrField"><label>DRIVER BATA ₹</label><input id="ocrDriverBata" type="number" min="0" step="0.01" placeholder="Optional"></div>
+<div class="ocrField"><label>TOLL AMOUNT ₹</label><input id="ocrToll" type="number" min="0" step="0.01" placeholder="Leave blank if unknown"><select id="ocrTollMode"><option value="EXTRA">Extra</option><option value="INCLUDED">Included</option></select></div>
+<div class="ocrField"><label>PARKING AMOUNT ₹</label><input id="ocrParking" type="number" min="0" step="0.01" placeholder="Leave blank if unknown"><select id="ocrParkingMode"><option value="EXTRA">Extra</option><option value="INCLUDED">Included</option></select></div>
+<div class="ocrField"><label>PERMIT AMOUNT ₹</label><input id="ocrPermit" type="number" min="0" step="0.01" placeholder="Leave blank if unknown"><select id="ocrPermitMode"><option value="EXTRA">Extra</option><option value="INCLUDED">Included</option></select></div>
+<div class="ocrField"><label>COMMISSION ₹</label><input id="ocrCommission" type="number" min="0" step="0.01" placeholder="Optional"></div></div>
 </div>
 
 <div class="ocrActions">
@@ -1582,6 +1598,8 @@ Upload a duty screenshot. OCR reads the useful duty details; check them and crea
 document.body.appendChild(ov);
 
 window.openDutyOCR=function(){
+  $('ocrSpecificationSection').style.display='none';
+  $('ocrProgress').textContent='';
   ov.style.display='flex';
 };
 
@@ -1798,7 +1816,8 @@ window.runDutyOCR=async function(){
       $('ocrDutyType').value=x.dutyType;
 
 
-    p.textContent='OCR complete. Check/edit the fields, then CREATE DUTY.';
+    $('ocrSpecificationSection').style.display='grid';
+    p.textContent='OCR complete. Check/edit the fields and Duty Specifications, then CREATE DUTY.';
 
   }catch(e){
     console.error(e);
@@ -1819,6 +1838,16 @@ window.createDutyFromOCR=async function(){
     const dutyType=$('ocrDutyType').value;
     const rentalHours=Number($('ocrHours').value||0);
     const specialService=$('ocrSpecial').value.trim();
+    const advanceAmount=Number($('ocrAdvanceAmount').value||0);
+    const perKmRate=Number($('ocrPerKmRate').value||0);
+    const driverBata=Number($('ocrDriverBata').value||0);
+    const toll=Number($('ocrToll').value||0);
+    const parking=Number($('ocrParking').value||0);
+    const permit=Number($('ocrPermit').value||0);
+    const commission=Number($('ocrCommission').value||0);
+    const tollMode=$('ocrTollMode').value;
+    const parkingMode=$('ocrParkingMode').value;
+    const permitMode=$('ocrPermitMode').value;
 
     if(!pickup||!date||!time||!km||amount<=0 || (dutyType!=='LOCAL RENTAL'&&!drop)){
       alert(dutyType==='LOCAL RENTAL' ? 'Pickup, Date, Time, KM and Amount check pannunga.' : 'Pickup, Drop, Date, Time, KM and Amount check pannunga.');
@@ -1842,6 +1871,16 @@ window.createDutyFromOCR=async function(){
       vehicle,
       km,
       amount,
+      perKmRate,
+      driverBata,
+      toll,
+      parking,
+      permit,
+      tollMode,
+      parkingMode,
+      permitMode,
+      commission,
+      advanceAmount,
       specialService,
       note:specialService,
       status:'OPEN',
