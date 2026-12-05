@@ -343,8 +343,14 @@ function renderDuty(){
         <div class="field"><label>DROP</label><input id="drop" placeholder="Drop location"></div>
         <div class="field"><label>DATE</label><input id="date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" oninput="formatDate(this)"></div>
         <div class="field"><label>TIME</label><input id="time" type="time"></div>
-        <div class="field"><label>KM</label><input id="km" type="number" min="0" placeholder="KM"></div>
+        <div class="field"><label>OVERALL KM</label><input id="km" type="number" min="0" placeholder="Overall KM"></div>
         <div class="field"><label>AMOUNT ₹</label><input id="amount" type="number" min="0" placeholder="Amount"></div>
+        <div class="field"><label>PER KM RATE ₹</label><input id="perKmRate" type="number" min="0" step="0.01" placeholder="Rate per KM"></div>
+        <div class="field"><label>DRIVER BATA ₹</label><input id="driverBata" type="number" min="0" step="0.01" placeholder="Driver Bata"></div>
+        <div class="field"><label>TOLL ₹</label><input id="toll" type="number" min="0" step="0.01" placeholder="Toll amount"></div>
+        <div class="field"><label>PARKING ₹</label><input id="parking" type="number" min="0" step="0.01" placeholder="Parking amount"></div>
+        <div class="field"><label>PERMIT ₹</label><input id="permit" type="number" min="0" step="0.01" placeholder="Permit amount"></div>
+        <div class="field"><label>COMMISSION ₹</label><input id="commission" type="number" min="0" step="0.01" placeholder="Commission"></div>
         <div class="field"><label>LOCAL RENTAL HOURS</label><input id="rentalHours" type="number" min="1" placeholder="Only for Local Rental"></div>
         <div class="field"><label>SPECIAL SERVICE / NOTE</label><input id="specialService" placeholder="Optional — shown to driver"></div>
       </div>
@@ -465,7 +471,8 @@ function driverCard(d){
         <div class="name">👨‍✈️ ${esc(d.name||d.driverName||"Driver")}</div>
         <div class="muted">📱 ${esc(d.mobile||d.phone||"")}<br>
         🪪 ${esc(d.licenseNumber||"-")}<br>
-        🚕 ${esc(d.vehicleNumber||"-")} - ${esc(d.vehicleModel||d.vehicle||"-")}</div>
+        🚕 ${esc(d.vehicleNumber||"-")} - ${esc(d.vehicleModel||d.vehicle||"-")}<br>
+        💳 Google Pay: <b>${esc(d.googlePayNumber||d.googlePayMobile||d.gpayMobile||"Not added")}</b></div>
       </div>
       <span class="badge ${s==="APPROVED"?"approved":s==="BLOCKED"?"blocked":s==="REJECTED"?"rejected":"pending"}">${esc(s)}</span>
     </div>
@@ -646,6 +653,20 @@ function renderAllDuties(){
       ${list.length?list.map(allDutyCard).join(""):`<div class="empty">No active duties in Firestore.</div>`}
     </div>`;
 }
+function dutyCostDetails(d){
+  const rows=[
+    ["Overall KM",d.km?`${Number(d.km)} KM`:""],
+    ["Per KM Rate",d.perKmRate?`₹${Number(d.perKmRate)}`:""],
+    ["Driver Bata",d.driverBata?`₹${Number(d.driverBata)}`:""],
+    ["Toll",d.toll?`₹${Number(d.toll)}`:""],
+    ["Parking",d.parking?`₹${Number(d.parking)}`:""],
+    ["Permit",d.permit?`₹${Number(d.permit)}`:""],
+    ["Commission",d.commission?`₹${Number(d.commission)}`:""]
+  ].filter(x=>x[1]!=="");
+  if(!rows.length)return "";
+  return `<div class="notice" style="margin-top:9px"><b>📋 DUTY SPECIFICATIONS</b><div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:8px">${rows.map(([k,v])=>`<span>${k}</span><b>${esc(v)}</b>`).join("")}</div></div>`;
+}
+
 function allDutyCard(d){
   const s=statusOf(d); const dr=driverForDuty(d);
   const name=d.driverName||d.acceptedBy||dr?.name||dr?.driverName||"Not accepted yet";
@@ -654,7 +675,8 @@ function allDutyCard(d){
   return `<div class="duty allDutyCard ${cls}">
     <div class="row"><b>🚕 DUTY</b><span class="badge ${s==="OPEN"?"open":"accepted"}">${esc(s)}</span></div>
     <div class="route"><div>📍 ${esc(cleanDutyAddress(d.pickup)||"-")}</div><div>🏁 ${esc(cleanDutyAddress(d.drop)||"-")}</div></div>
-    <div class="muted">📅 ${esc(d.date||"-")} &nbsp; ⏰ ${esc(d.time||"-")}<br>🚘 ${esc(d.vehicle||"-")} &nbsp; 📏 ${Number(d.km||0)} KM<br>💰 Amount: ₹${Number(d.amount||0)}</div>
+    <div class="muted">📅 ${esc(d.date||"-")} &nbsp; ⏰ ${esc(d.time||"-")}<br>🚘 ${esc(d.vehicle||"-")}<br>💰 Amount: ₹${Number(d.amount||0)}</div>
+    ${dutyCostDetails(d)}
     ${s!=="OPEN"?`<div class="notice">👨‍✈️ <b>${esc(name)}</b><br>📱 ${esc(mobile)}<br>🆔 ${esc(d.acceptedDriverId||d.driverId||dr?.driverId||"-")}</div>`:`<div class="notice">🟢 Waiting for a driver to accept</div>`}
     ${(d.specialService||d.note)?`<div class="notice">⭐ ${esc(d.specialService||d.note)}</div>`:""}
     <div class="actions"><button class="btn ${s==="OPEN"?"orange":"red"}" onclick="${s==="OPEN"?`cancelDuty('${esc(d.id)}')`:`cancelAcceptedDuty('${esc(d.id)}')`}">✕ CANCEL</button>${s!=="OPEN"?`<button class="btn green" onclick="completeDuty('${esc(d.id)}')">✓ COMPLETE</button>`:""}</div>
@@ -683,6 +705,7 @@ function openDutyCard(d){
     <div class="muted">📅 ${esc(d.date||"-")} &nbsp; ⏰ ${esc(d.time||"-")}<br>
     🚕 ${esc(d.vehicle||"-")} &nbsp; 📏 ${Number(d.km||0)} KM</div>
     <div class="money">₹${Number(d.amount||0)}</div>
+    ${dutyCostDetails(d)}
     ${(d.specialService||d.note)?`<div class="notice">⭐ ${esc(d.specialService||d.note)}</div>`:""}
     <div class="actions">
       <button class="btn primary" onclick="editDuty('${esc(d.id)}')">✏️ EDIT DUTY</button>
@@ -706,6 +729,12 @@ window.editDuty=async function(id){
   const vehicle=prompt("Vehicle (MINI /SEDAN / SEDAN / SUV / INNOVA / INNOVA CRISTA):",d.vehicle||""); if(vehicle===null)return;
   const km=Number(prompt("KM:",d.km||0)); if(!Number.isFinite(km)||km<0){alert("Invalid KM");return;}
   const amount=Number(prompt("Amount ₹:",d.amount||0)); if(!Number.isFinite(amount)||amount<0){alert("Invalid amount");return;}
+  const perKmRate=Number(prompt("Per KM Rate ₹:",d.perKmRate||0)); if(!Number.isFinite(perKmRate)||perKmRate<0){alert("Invalid Per KM Rate");return;}
+  const driverBata=Number(prompt("Driver Bata ₹:",d.driverBata||0)); if(!Number.isFinite(driverBata)||driverBata<0){alert("Invalid Driver Bata");return;}
+  const toll=Number(prompt("Toll ₹:",d.toll||0)); if(!Number.isFinite(toll)||toll<0){alert("Invalid Toll");return;}
+  const parking=Number(prompt("Parking ₹:",d.parking||0)); if(!Number.isFinite(parking)||parking<0){alert("Invalid Parking");return;}
+  const permit=Number(prompt("Permit ₹:",d.permit||0)); if(!Number.isFinite(permit)||permit<0){alert("Invalid Permit");return;}
+  const commission=Number(prompt("Commission ₹:",d.commission||0)); if(!Number.isFinite(commission)||commission<0){alert("Invalid Commission");return;}
   const specialService=prompt("Special Service / Note:",d.specialService||d.note||""); if(specialService===null)return;
 
   if(!pickup.trim()||!date.trim()||!time.trim()||!km){alert("Pickup, Date, Time and KM are required.");return;}
@@ -719,6 +748,7 @@ window.editDuty=async function(id){
       vehicle:vehicle.trim(),
       km,
       amount,
+      perKmRate,driverBata,toll,parking,permit,commission,
       specialService:specialService.trim(),
       note:specialService.trim(),
       updatedAt:serverTimestamp(),
@@ -824,6 +854,12 @@ async function createDuty(){
     const dutyType=$("dutyType").value;
     const km=Number($("km").value);
     const amount=Number($("amount").value);
+    const perKmRate=Number($("perKmRate").value||0);
+    const driverBata=Number($("driverBata").value||0);
+    const toll=Number($("toll").value||0);
+    const parking=Number($("parking").value||0);
+    const permit=Number($("permit").value||0);
+    const commission=Number($("commission").value||0);
     const rentalHours=Number($("rentalHours").value||0);
     const specialService=$("specialService").value.trim();
 
@@ -838,7 +874,7 @@ async function createDuty(){
 
     await addDoc(collection(db,"duties"),{
       dutyType, rentalHours:dutyType==="LOCAL RENTAL"?rentalHours:0,
-      pickup,drop,date,time,vehicle,km,amount,specialService,
+      pickup,drop,date,time,vehicle,km,amount,perKmRate,driverBata,toll,parking,permit,commission,specialService,
       note:specialService,status:"OPEN",
       acceptedBy:"",acceptedDriverId:"",acceptedByUid:"",
       driverId:"",driverName:"",driverMobile:"",
