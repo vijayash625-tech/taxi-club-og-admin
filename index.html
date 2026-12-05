@@ -225,14 +225,17 @@ let driverMobileSearch="";
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
-// Remove Google Maps search/link fragments so only the human-readable address is saved and sent to drivers.
+// Keep only the readable pickup/drop address; strip map links, query strings and trailing coordinates.
 function cleanDutyAddress(value){
-  let address=String(value??"").replace(/\r/g, "\n");
-  address=address.replace(/\s*(?:Google\s*Maps|Maps)\s*:\s*https?:\/\/[^\s]+/ig, "");
-  address=address.replace(/\s+https?:\/\/(?:www\.)?(?:google\.[^\s/]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)[^\s]*/ig, "");
-  address=address.replace(/\s+\/search\/\?[^\s]*/ig, "");
-  address=address.replace(/\s+\?api=1&query=[^\s]*/ig, "");
-  return address.replace(/[ \t]+/g," ").replace(/\n{2,}/g,"\n").trim().replace(/[ ,;:-]+$/,"");
+  let address=String(value??"").replace(/\r/g,"\n");
+  address=address.replace(/(?:Google\s*Maps|Maps)\s*:?\s*/ig," ");
+  address=address.replace(/https?\s*:\s*\/\s*\/[^\s]*/ig," ");
+  address=address.replace(/(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)[^\s]*/ig," ");
+  address=address.replace(/\/search\/\?[^\s]*/ig," ");
+  address=address.replace(/\?api=1[^\s]*/ig," ");
+  address=address.replace(/(?:^|\n)\s*[-+]?(?:\d{1,2})?\.\d{4,}\s*,\s*[-+]?\d{2,3}\.\d{4,}\s*(?=\n|$)/g,"\n");
+  address=address.replace(/[ ,;|:-]*[-+]?(?:\d{1,2})?\.\d{4,}\s*,\s*[-+]?\d{2,3}\.\d{4,}\s*$/g,"");
+  return address.replace(/[ \t]+/g," ").replace(/\n{2,}/g,"\n").trim().replace(/[ ,;|:-]+$/g,"");
 }
 
 
