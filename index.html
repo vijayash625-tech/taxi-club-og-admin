@@ -189,6 +189,7 @@ import {
   collection,
   addDoc,
   getDocs,
+  getDoc,
   doc,
   updateDoc,
   setDoc,
@@ -493,6 +494,20 @@ function renderDrivers(){
   $("app").innerHTML=`
     <h1>👨‍✈️ Driver List</h1>
     <div class="sub">Approval, documents and wallet management</div>
+    <div class="card" id="manualDriverCard">
+      <h2>➕ CREATE &amp; ACTIVATE DRIVER</h2>
+      <div class="notice">Admin மூலம் புதிய Driver ID உருவாக்கலாம். RC மற்றும் Driving Licence புகைப்படங்களை Upload செய்யவும். ஏற்கெனவே உள்ள Mobile Number பயன்படுத்த முடியாது.</div>
+      <div class="grid">
+        <div class="field"><label>DRIVER NAME</label><input id="manualDriverName" autocomplete="name" placeholder="Driver full name"></div>
+        <div class="field"><label>MOBILE NUMBER</label><input id="manualDriverMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number"></div>
+        <div class="field"><label>VEHICLE NUMBER</label><input id="manualVehicleNumber" autocapitalize="characters" placeholder="TN 00 AB 1234"></div>
+        <div class="field"><label>VEHICLE CATEGORY</label><select id="manualVehicleCategory"><option value="MINI /SEDAN">MINI / SEDAN</option><option>SEDAN</option><option>SUV</option><option>INNOVA</option><option>INNOVA CRISTA</option></select></div>
+        <div class="field"><label>RC BOOK PHOTO</label><input id="manualRcPhoto" type="file" accept="image/*"></div>
+        <div class="field"><label>DRIVING LICENCE PHOTO</label><input id="manualLicensePhoto" type="file" accept="image/*"></div>
+      </div>
+      <div id="manualDriverProgress" class="muted" aria-live="polite"></div>
+      <div class="actions"><button class="btn primary" id="manualDriverCreateBtn" onclick="createManualDriver()">CREATE &amp; ACTIVATE DRIVER</button></div>
+    </div>
     <div class="statgrid"><div class="stat"><b>${drivers.length}</b><span>TOTAL DRIVERS</span></div><div class="stat"><b>${approved}</b><span>APPROVED</span></div><div class="stat"><b>${pending}</b><span>PENDING</span></div><div class="stat"><b>₹400</b><span>REGISTRATION FEE</span></div></div>
     <div class="card"><h2>🔎 SEARCH DRIVER</h2>
       <div class="driver-search"><label>SEARCH BY MOBILE NUMBER</label><div class="search-row"><input id="driverMobileSearch" type="tel" inputmode="numeric" maxlength="15" placeholder="Enter driver mobile number" value="${esc(driverMobileSearch)}" oninput="filterDriversByMobile(this.value)"><button class="btn gray" onclick="clearDriverMobileSearch()">CLEAR</button></div><div id="driverSearchCount" class="search-count"></div></div>
@@ -505,6 +520,101 @@ function renderDrivers(){
       </div>
     </div>`;
 }
+
+// Admin-created drivers use the same driver_<mobile> Firestore ID and field names
+// consumed by the Driver App. Phone OTP Auth is created by Firebase on first OTP login.
+const ADMIN_CLOUDINARY_CLOUD = "utji0wju";
+const ADMIN_CLOUDINARY_PRESET = "taxiclubog_driver_docs";
+
+async function uploadAdminDriverPhoto(file, folderName){
+  if(!file) throw new Error("RC மற்றும் Driving Licence இரண்டு புகைப்படங்களையும் தேர்வு செய்யவும்.");
+  if(!file.type || !file.type.startsWith("image/")) throw new Error("புகைப்படம் மட்டும் Upload செய்யவும்.");
+  if(file.size > 10 * 1024 * 1024) throw new Error("ஒவ்வொரு புகைப்படமும் 10 MB-க்குள் இருக்க வேண்டும்.");
+  const body = new FormData();
+  body.append("file", file);
+  body.append("upload_preset", ADMIN_CLOUDINARY_PRESET);
+  body.append("folder", `taxiclubog/driver-documents/${folderName}`);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${ADMIN_CLOUDINARY_CLOUD}/image/upload`, {method:"POST", body});
+  const result = await response.json();
+  if(!response.ok || !result.secure_url) throw new Error(result.error?.message || "Photo upload failed.");
+  return result.secure_url;
+}
+
+window.createManualDriver = async function(){
+  const name = $("manualDriverName").value.trim();
+  const mobile = $("manualDriverMobile").value.replace(/\D/g, "");
+  const vehicleNumber = $("manualVehicleNumber").value.trim().toUpperCase();
+  const vehicleModel = $("manualVehicleCategory").value;
+  const rcFile = $("manualRcPhoto").files?.[0];
+  const licenseFile = $("manualLicensePhoto").files?.[0];
+  const progress = $("manualDriverProgress");
+  const button = $("manualDriverCreateBtn");
+  if(!name || mobile.length !== 10 || !vehicleNumber || !rcFile || !licenseFile){
+    alert("Driver Name, 10 digit Mobile, Vehicle Number, RC Photo மற்றும் Licence Photo அனைத்தையும் நிரப்பவும்.");
+    return;
+  }
+  if(!confirm(`இந்த Driver-ஐ ACTIVE செய்யவா?\n${name}\n${mobile}\n${vehicleNumber}`)) return;
+  button.disabled = true;
+  try{
+    progress.textContent = "Checking mobile number...";
+    const driverId = `driver_${mobile}`;
+    const driverRef = doc(db, "drivers", driverId);
+    const existing = await getDoc(driverRef);
+    if(existing.exists()) throw new Error("இந்த Mobile Number ஏற்கெனவே Driver App-ல் பதிவு செய்யப்பட்டுள்ளது.");
+
+    progress.textContent = "Uploading RC photo...";
+    const rcUrl = await uploadAdminDriverPhoto(rcFile, driverId);
+    progress.textContent = "Uploading Driving Licence photo...";
+    const licenseUrl = await uploadAdminDriverPhoto(licenseFile, driverId);
+
+    progress.textContent = "Creating and activating Driver ID...";
+    await setDoc(driverRef, {
+      driverId,
+      uid: "",
+      phoneAuthUid: "",
+      deviceId: "",
+      deviceBindingVersion: 0,
+      name,
+      driverName: name,
+      mobile,
+      phone: mobile,
+      driverMobile: mobile,
+      licenseNumber: "",
+      address: "",
+      vehicleNumber,
+      vehicleModel,
+      registrationFee: 400,
+      paymentStatus: "APPROVED",
+      paymentVerified: true,
+      approved: true,
+      status: "approved",
+      licenseUrl,
+      license: licenseUrl,
+      rcUrl,
+      rc: rcUrl,
+      insuranceUrl: "",
+      permitUrl: "",
+      docs: {license: licenseUrl, rc: rcUrl, insurance: "", permit: ""},
+      createdBy: "ADMIN_MANUAL",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }, {merge:false});
+
+    progress.textContent = "Driver created and activated successfully.";
+    alert("Driver ID created and activated.\nDriver ID: " + driverId + "\nDriver can now login using this mobile number and OTP.");
+    $("manualDriverName").value = "";
+    $("manualDriverMobile").value = "";
+    $("manualVehicleNumber").value = "";
+    $("manualRcPhoto").value = "";
+    $("manualLicensePhoto").value = "";
+  }catch(error){
+    console.error("Manual driver create failed:", error);
+    progress.textContent = "Create failed: " + (error.message || error);
+    alert("Driver create failed:\n" + (error.message || error));
+  }finally{
+    button.disabled = false;
+  }
+};
 
 function renderAllDuties(){
   const list=[...duties].sort((a,b)=>stampMillis(b.createdAt)-stampMillis(a.createdAt));
@@ -1396,12 +1506,12 @@ Upload a duty screenshot. OCR reads the useful duty details; check them and crea
 </div>
 <div class="ocrField full">
 <label>PICKUP</label>
-<input id="ocrPickup">
+<textarea id="ocrPickup" rows="3" placeholder="Full pickup address"></textarea>
 </div>
 
 <div class="ocrField full">
 <label>DROP</label>
-<input id="ocrDrop">
+<textarea id="ocrDrop" rows="3" placeholder="Full drop address"></textarea>
 </div>
 
 <div class="ocrField">
@@ -1541,41 +1651,40 @@ function parseOCRText(t){
     if(m)hours=m[1];
   }
 
-  let pickup=findAfterLabel([/^(?:pickup\s*address|pick\s*address|pickup)\s*[:=-]?\s*(.*)$/i,/pickup\s*address\s*[:=-]?\s*(.*)/i]);
-  let drop=findAfterLabel([/^(?:drop\s*address|drop\s*location|drop|dropoff|drop\s*off)\s*[:=-]?\s*(.*)$/i,/drop\s*address\s*[:=-]?\s*(.*)/i]);
-
-  // If OCR splits the address across several lines, keep only the address block.
+  // Read complete address blocks. Older matching also matched "Pickup Date" as
+  // the pickup label and stopped after the first OCR line, causing partial routes.
   function addressBlock(kind){
-    const idx=lines.findIndex(l=>new RegExp(kind,'i').test(l));
-    if(idx<0)return '';
-    let first=lines[idx].replace(new RegExp('^.*?'+kind+'\\s*[:=-]?\\s*','i'),'').trim();
-    const out=[]; if(first)out.push(first);
-    const stop=/^(pickup\s*date|reporting\s*time|trip\s*type|car\s*type|km\s*limit|drop\s*address|drop\s*location|drop|special\s*services?|extras?|extra\s*km|extra\s*night|extra\s*hour|confirm|give\s*your\s*price|inclusions?|exclusions?)/i;
+    const isPickup = kind === "pickup";
+    const label = isPickup
+      ? /^(?:pickup(?!\s*date)(?:\s+(?:address|location))?|pick\s*up(?!\s*date)(?:\s+(?:address|location))?)\s*[:=\-–—]?\s*(.*)$/i
+      : /^(?:drop(?!\s*date)(?:\s+(?:address|location))?|drop\s*off|dropoff)\s*[:=\-–—]?\s*(.*)$/i;
+    const stop = /^(?:pickup\s*date|date|reporting\s*time|pickup\s*time|time|trip\s*type|car\s*type|vehicle|km\s*limit|drop(?:\s+(?:address|location))?|drop\s*off|dropoff|special\s*services?|extras?|extra\s*km|extra\s*night|extra\s*hour|confirm|give\s*your\s*price|inclusions?|exclusions?|amount|fare|price)\b/i;
+    const idx = lines.findIndex(line => label.test(line));
+    if(idx < 0) return "";
+    const firstMatch = lines[idx].match(label);
+    const out = [];
+    const first = cleanOCR(firstMatch?.[1] || "");
+    if(first) out.push(first);
     for(let j=idx+1;j<lines.length;j++){
-      if(stop.test(lines[j]))break;
-      if(/^(address|pickup|pick\s*up)\s*$/i.test(lines[j]))continue;
-      if(/^https?:\/\/(?:www\.)?google\.[^\s]+/i.test(lines[j]) || /^maps\.?app\.?goo\.gl/i.test(lines[j]))continue;
-      out.push(lines[j]);
-      if(out.length>=4)break;
+      const line = lines[j];
+      if(stop.test(line)) break;
+      if(/^(?:address|pickup|pick\s*up|drop|drop\s*off)\s*$/i.test(line)) continue;
+      if(/^https?:\/\//i.test(line) || /^(?:maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(line)) continue;
+      if(/^(?:phone|mobile|contact|customer\s*name)\b/i.test(line)) break;
+      out.push(line);
+      if(out.join(" ").length >= 600) break;
     }
-    return cleanOCR(out.join(' '));
+    return cleanOCR(out.join(" ")).slice(0, 600);
   }
-  if(!pickup) pickup=addressBlock('pickup(?:\\s+address)?');
-  if(!drop) drop=addressBlock('drop(?:\\s+address|\\s+location)?');
 
-  // Duty screenshots often put date/time directly after Pickup -.
-  function stripPickupDateTime(v){
-    let x=cleanOCR(v);
-    x=x.replace(/^\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*,?\s*\d{1,2}:\d{2}\s*(?:AM|PM)?\s*/i,'');
-    x=x.replace(/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\s*,?\s*\d{1,2}:\d{2}\s*(?:AM|PM)?\s*/i,'');
+  function stripPickupDateTime(value){
+    let x = cleanOCR(value);
+    x = x.replace(/^\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*,?\s*\d{1,2}:\d{2}\s*(?:AM|PM)?\s*/i, "");
+    x = x.replace(/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\s*,?\s*\d{1,2}:\d{2}\s*(?:AM|PM)?\s*/i, "");
     return cleanOCR(x);
   }
-  pickup=stripPickupDateTime(pickup);
-  // If Pickup was only "15 Sep, 10:30 am", recover the actual address block.
-  if(!pickup) pickup=addressBlock('pickup(?:\s+address)?');
-  // Never allow date/time fragments to become the pickup address.
-  pickup=stripPickupDateTime(pickup);
-  pickup=pickup.replace(/^[-–—:]+\s*/,'').trim();
+  let pickup = stripPickupDateTime(addressBlock("pickup"));
+  let drop = addressBlock("drop");
 
   // Special Service is the only optional note we keep.
   let special=findAfterLabel([/^(?:special\s*service|special\s*services?)\s*[:=-]?\s*(.*)$/i,/special\s*service\s*[:=-]?\s*(.*)/i]);
