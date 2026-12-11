@@ -358,20 +358,15 @@ function render(){
 }
 
 function renderDashboard(){
-  const approved=drivers.filter(d=>driverStatus(d)==="APPROVED").length;
-  const pending=drivers.filter(d=>driverStatus(d)==="PENDING").length;
-  const open=duties.filter(d=>statusOf(d)==="OPEN").length;
-  const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED" && String(d.tripStatus||"").toUpperCase()!=="STARTED").length;
   const onTrip=duties.filter(isTripStarted).length;
-  $("app").innerHTML=`
-    <div class="dashboardHero"><h2>🚕 TAXI CLUB OG</h2><p>Luxury Admin Dashboard • Manage duties, drivers and trip activity</p></div>
-    <button class="onTripLiveCard" onclick="showPage('ontrip')">
-      <span class="onTripLiveTop"><b>🚕 ON TRIP — LIVE</b><span class="onTripLivePulse">● LIVE</span></span>
-      <strong>${onTrip}</strong>
-      <span class="onTripLiveHint">OTP verified • Drivers currently on trip • TAP TO VIEW FULL DETAILS →</span>
-    </button>
-    <div class="statgrid"><button class="stat clickable" onclick="showPage('drivers')"><b>${approved}</b><span>APPROVED DRIVERS • VIEW ALL</span></button><button class="stat clickable" onclick="filterDriverStatus('PENDING')"><b>${pending}</b><span>PENDING DRIVERS • VIEW ALL</span></button><button class="stat clickable" onclick="showPage('open')"><b>${open}</b><span>OPEN DUTIES • VIEW ALL</span></button><button class="stat clickable" onclick="showPage('accepted')"><b>${accepted}</b><span>ACCEPTED / WAITING • VIEW ALL</span></button></div>
-    <div class="card"><h2>⚡ QUICK MENU</h2><div class="quickGrid"><button class="quickBtn" onclick="showPage('duty')"><b>🚕</b>CREATE DUTY<small>Create a new driver duty</small></button><button class="quickBtn" onclick="showPage('open')"><b>🟢</b>OPEN DUTIES<small>View duties waiting for drivers</small></button><button class="quickBtn" onclick="showPage('accepted')"><b>✅</b>ACCEPTED<small>See driver assignments</small></button><button class="quickBtn" onclick="showPage('history')"><b>📋</b>HISTORY<small>Track all duty actions</small></button></div></div><div class="card"><h2>👨‍✈️ DRIVER PANEL</h2><div class="notice">Driver approval, ₹400 registration verification, documents and wallet controls are available inside Duty Management.</div><button class="btn primary" onclick="showPage('duty')">OPEN DRIVER MANAGEMENT →</button></div>`;
+  $("app").innerHTML=
+    '<div class="dashboardHero"><h2>🚕 TAXI CLUB OG</h2><p>ADMIN COMMAND CENTER • LIVE OPERATIONS</p></div>' +
+    '<button class="onTripLiveCard" onclick="showPage(\'ontrip\')"><span class="onTripLiveTop"><b>🚕 ON TRIP — LIVE</b><span class="onTripLivePulse">● LIVE</span></span><strong>'+onTrip+'</strong><span class="onTripLiveHint">OTP VERIFIED • LIVE DRIVER TRIPS • TAP TO VIEW FULL DETAILS →</span></button>' +
+    '<div class="homeActionGrid">' +
+    '<button class="homeAction" onclick="showPage(\'all\')"><span class="ico">🚖</span><b>DUTY LIST</b><small>View and manage every duty</small></button>' +
+    '<button class="homeAction" onclick="showPage(\'accepted\')"><span class="ico">🟢</span><b>ACCEPTED DUTY DRIVERS</b><small>See accepted duties and assigned drivers</small></button>' +
+    '<button class="homeAction" onclick="showPage(\'driverReport\')"><span class="ico">🪪</span><b>DRIVER PROFILE & PENALTY</b><small>Search mobile number • full details and penalty history</small></button>' +
+    '<button class="homeAction" onclick="showPage(\'activity\')"><span class="ico">🕘</span><b>LATEST UPDATE HISTORY</b><small>Recent admin, driver, duty and penalty updates</small></button></div>';
 }
 
 
