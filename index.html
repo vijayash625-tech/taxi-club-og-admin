@@ -130,6 +130,10 @@ body{background:radial-gradient(circle at 0% 0%,#e7f4ff 0,#f7f9ff 28%,transparen
 .profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.profileField{padding:11px;border-radius:13px;background:#f5f7ff;border:1px solid #e4e9f5;min-width:0}.profileField small{display:block;color:#7a859b;font-size:10px;font-weight:900}.profileField b{display:block;margin-top:4px;font-size:13px;overflow-wrap:anywhere}
 @media(max-width:650px){.homeActionGrid{gap:11px}.homeAction{min-height:135px;padding:16px 13px}.homeAction b{font-size:13px}.mobileBottomNav{display:none!important}}
 </style>
+<style>
+#adminUniversalBack{position:fixed;left:14px;bottom:82px;z-index:9999;display:none;align-items:center;justify-content:center;gap:7px;border:0;border-radius:999px;padding:13px 19px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:14px;font-weight:900;letter-spacing:.3px;box-shadow:0 8px 24px #26345b40;cursor:pointer}
+#adminUniversalBack:active{transform:scale(.97)}
+</style>
 </head>
 <body>
 
@@ -2357,8 +2361,34 @@ window.createDutyFromOCR=async function(){
   };
 
   const oldShowPage = window.showPage;
+  const adminPageStack = [];
+  let navigatingBack = false;
+  function updateAdminBackButton(){
+    let btn=document.getElementById("adminUniversalBack");
+    if(!btn){
+      btn=document.createElement("button");
+      btn.id="adminUniversalBack";
+      btn.type="button";
+      btn.innerHTML="← BACK";
+      btn.setAttribute("aria-label","Go to previous page");
+      btn.onclick=function(){
+        if(!adminPageStack.length)return;
+        const previous=adminPageStack.pop();
+        navigatingBack=true;
+        window.showPage(previous);
+        navigatingBack=false;
+      };
+      document.body.appendChild(btn);
+    }
+    btn.style.display=(page && page!=="dashboard" && adminPageStack.length)?"flex":"none";
+  }
   window.showPage = function(p){
+    if(!navigatingBack && page && page!==p && page!=="dashboard"){
+      adminPageStack.push(page);
+      if(adminPageStack.length>30)adminPageStack.shift();
+    }
     oldShowPage(p);
+    updateAdminBackButton();
     ["ontrip"].forEach(x=>{
       const el=document.getElementById("nav-"+x); if(el)el.classList.toggle("active",x===p);
       const mb=document.getElementById("mb-"+x); if(mb)mb.classList.toggle("active",x===p);
