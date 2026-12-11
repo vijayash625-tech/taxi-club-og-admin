@@ -122,17 +122,6 @@ body{background:radial-gradient(circle at 0% 0%,#e7f4ff 0,#f7f9ff 28%,transparen
 .onTripLivePulse{font-size:10px;font-weight:950;background:#ffffff2b;border:1px solid #ffffff66;border-radius:999px;padding:6px 9px}
 
 
-/* OPERATOR MODE: keep the shared URL, but expose only the restricted operator workspace. */
-body.operatorMode .top,body.operatorMode .menuBar,body.operatorMode .desktopNav,body.operatorMode .mobileBottomNav,body.operatorMode .sideMenu,body.operatorMode .menuBackdrop,body.operatorMode #ocrFab{display:none!important}
-body.operatorMode main#app{display:block!important;max-width:980px;padding-top:22px}
-.operatorHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-.operatorTabs{display:flex;gap:8px;overflow-x:auto;padding:3px 0 12px}
-.operatorTabs button{white-space:nowrap;padding:10px 13px;border-radius:999px;background:#eef2f7;color:#33415c;font-weight:900;font-size:11px}
-.operatorTabs button.active{background:linear-gradient(135deg,#3456d8,#9a43d8);color:#fff}
-.operatorDriver{margin:12px 0;padding:12px;border-radius:13px;background:#f4f7ff;border:1px solid #e0e7f7;font-size:13px;line-height:1.7}
-.operatorDriver b{display:block;color:#263b65;margin-bottom:3px}
-.operatorDuty .money{margin-top:8px}
-@media(max-width:650px){.operatorHeader{display:block}.operatorHeader .btn{width:100%;margin-bottom:10px}.operatorTabs button{padding:9px 11px}}
 .homeActionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 28px}
 .homeAction{min-height:142px;padding:19px 16px;border:1px solid #ffffff55;border-radius:22px;text-align:left;color:#fff;position:relative;overflow:hidden;box-shadow:0 15px 32px #26345b24}
 .homeAction .ico{font-size:27px;display:block;margin-bottom:14px}.homeAction b{display:block;font-size:15px;letter-spacing:.35px}.homeAction small{display:block;margin-top:7px;font-size:11px;opacity:.9;line-height:1.45}
@@ -238,25 +227,6 @@ const firebaseConfig={
 
 const app=initializeApp(firebaseConfig);
 const db=getFirestore(app);
-let operatorMode=false;
-let operatorUser=null;
-let operatorUserUnsub=null;
-window.operatorLogin=async function(){
- const id=$("operatorId")?.value.trim(),pw=$("operatorPassword")?.value||"";
- const err=$("operatorError");
- try{
-  const snap=await getDoc(doc(db,"panel_users",id));
-  if(!snap.exists()||snap.data().passwordHash!==await simpleHash(pw)||snap.data().active!==true){err.textContent="Invalid ID/password or access blocked.";err.style.display="block";return;}
-  operatorMode=true;document.body.classList.add("operatorMode");operatorUser={id,...snap.data()};
-  if(operatorUserUnsub)operatorUserUnsub();
-  operatorUserUnsub=onSnapshot(doc(db,"panel_users",id),live=>{if(!live.exists()||live.data().active!==true){alert("Your access has been blocked by Admin.");operatorLogout();}},()=>operatorLogout());
-  await addDoc(collection(db,"panel_activity"),{userId:id,action:"LOGIN",at:serverTimestamp()});
-  $("operatorGate").style.display="none";$("loginGate").style.display="none";$("app").classList.remove("hidden");
-  renderOperatorPanel();
- }catch(e){err.textContent="Login failed: "+e.message;err.style.display="block";}
-};
-async function simpleHash(value){const bytes=new TextEncoder().encode(String(value));const digest=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
-
 let page="dashboard";
 let drivers=[];
 let duties=[];
@@ -349,7 +319,6 @@ function driverStatus(d){
 }
 
 function render(){
-  if(operatorMode){renderOperatorPanel();return;}
   if(page==="dashboard")renderDashboard();
   if(page==="duty")renderDuty();
   if(page==="drivers")renderDrivers();
@@ -1532,51 +1501,6 @@ async function cancelDriverPenalty(penaltyId){
  try{await runTransaction(db,async tx=>{const ref=doc(db,"drivers",original.driverId),snap=await tx.get(ref);if(!snap.exists())throw new Error("Driver not found");const d=snap.data(),old=Number(d.walletBalance??d.wallet??0),next=old+amount;tx.update(ref,{walletBalance:next,wallet:next,lastWalletAction:"PENALTY_CANCEL",lastWalletAmount:amount,walletUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()});tx.set(ledgerRef,{driverId:original.driverId,driverName:original.driverName||"",driverMobile:original.driverMobile||"",vehicleNumber:original.vehicleNumber||"",vehicleModel:original.vehicleModel||"",action:"ADD",amount,balanceBefore:old,balanceAfter:next,reason:"PENALTY_CANCEL",note:"Penalty cancelled / waived by Admin",relatedPenaltyId:penaltyId,createdAt:serverTimestamp(),recordedBy:"ADMIN",actor:"ADMIN"});});await addDoc(collection(db,"panel_activity"),{...driverAuditFields(original.driverId),action:"PENALTY_CANCEL",driverId:original.driverId,amount,relatedPenaltyId:penaltyId,note:"Penalty cancelled / waived by Admin",at:serverTimestamp(),actor:"ADMIN"});alert("Penalty cancelled and refunded.");renderDriverReport();}catch(e){alert("Penalty cancel failed: "+e.message);}
 }
 window.addDriverPenalty=addDriverPenalty;window.cancelDriverPenalty=cancelDriverPenalty;
-let operatorFilter="ALL";
-function operatorDutyGroup(d){
- const s=statusOf(d);
- if(isTripStarted(d))return "ON TRIP";
- if(["COMPLETED","CLOSED","FINISHED"].includes(s))return "COMPLETED";
- if(s.includes("REJECT")||d.rejectedBy||d.rejectedByUid||d.rejectedDriverId)return "REJECTED";
- if(["CANCELLED","CANCELED"].includes(s))return "CANCELLED";
- if(s==="ACCEPTED"||d.acceptedByUid||d.acceptedDriverId||d.driverId)return "ACCEPTED";
- return "OPEN";
-}
-function operatorSetFilter(v){operatorFilter=v;renderOperatorPanel();}
-function renderOperatorPanel(){
- document.body.classList.add("operatorMode");
- const counts={"ALL":duties.length,"OPEN":0,"ACCEPTED":0,"ON TRIP":0,"COMPLETED":0,"REJECTED":0,"CANCELLED":0};
- duties.forEach(d=>{const g=operatorDutyGroup(d);counts[g]=(counts[g]||0)+1;});
- const list=duties.filter(d=>operatorFilter==="ALL"||operatorDutyGroup(d)===operatorFilter)
-  .sort((a,b)=>stampMillis(b.createdAt)-stampMillis(a.createdAt));
- const tabs=["ALL","OPEN","ACCEPTED","ON TRIP","COMPLETED","REJECTED","CANCELLED"];
- $("app").innerHTML=`<div class="operatorHeader"><div><h1>🚕 DUTY OPERATOR</h1><div class="sub">Welcome ${esc(operatorUser?.id||"Operator")} · Create duties and monitor driver updates.</div></div><button class="btn gray" onclick="operatorLogout()">LOG OUT</button></div>
- <div class="card"><h2>➕ Create Duty</h2><div class="grid">
- <div class="field"><label>CUSTOMER NAME</label><input id="opCustomer" placeholder="Customer name"></div>
- <div class="field"><label>CUSTOMER MOBILE</label><input id="opMobile" inputmode="numeric" placeholder="Mobile number"></div>
- <div class="field"><label>PICKUP</label><input id="opPickup" placeholder="Pickup address"></div>
- <div class="field"><label>DROP</label><input id="opDrop" placeholder="Drop address"></div>
- <div class="field"><label>DATE</label><input id="opDate" type="date"></div>
- <div class="field"><label>TIME</label><input id="opTime" type="time"></div>
- <div class="field"><label>VEHICLE</label><input id="opVehicle" placeholder="Vehicle type"></div>
- <div class="field"><label>DUTY RATE (₹)</label><input id="opAmount" type="number" min="0" placeholder="Rate"></div>
- </div><button class="btn primary" style="margin-top:14px;width:100%" onclick="operatorCreateDuty()">CREATE DUTY</button></div>
- <div class="card"><h2>📋 Duty Updates & Driver Details</h2><div class="operatorTabs">${tabs.map(t=>`<button class="${operatorFilter===t?"active":""}" onclick="operatorSetFilter('${t}')">${t} <b>${counts[t]||0}</b></button>`).join("")}</div>
- ${list.map(d=>{const driver=driverForDuty(d);const group=operatorDutyGroup(d);const name=driver?.name||driver?.driverName||driver?.fullName||d.driverName||d.acceptedBy||d.rejectedBy||"Not assigned yet";const mobile=driver?.mobile||driver?.phone||driver?.driverMobile||d.driverMobile||"Not available";const vehicle=driver?.vehicleNumber||driver?.vehicleNo||driver?.vehicleModel||driver?.vehicle||d.driverVehicle||"Not available";return `<div class="duty operatorDuty"><div class="row"><b>${esc(group)} · ${esc(d.id)}</b><span class="badge ${group==="OPEN"?"open":group==="ACCEPTED"||group==="ON TRIP"?"accepted":group==="COMPLETED"?"completed":"cancelled"}">${esc(group)}</span></div><div class="route"><div>📍 ${esc(d.pickup||"")}</div><div>🏁 ${esc(d.drop||"")}</div></div><div class="muted">👤 Customer: ${esc(d.customerName||"Not provided")} · ${esc(d.customerMobile||"")}</div><div class="muted">📅 ${esc(d.date||d.dutyDate||"")} · ⏰ ${esc(d.time||d.dutyTime||"")} · 🚘 ${esc(d.vehicle||"")}</div><div class="operatorDriver"><b>👨‍✈️ Driver Details</b><div>Name: ${esc(name)}</div><div>Mobile: ${esc(mobile)}</div><div>Vehicle: ${esc(vehicle)}</div><div class="muted">Accepted: ${esc(d.acceptedAt?reportDate(d.acceptedAt):"—")} · Trip: ${esc(d.tripStatus||group)}</div></div><div class="money">₹${Number(d.amount||d.rate||0).toLocaleString("en-IN")}</div></div>`}).join("")||'<div class="empty">No duties in this section.</div>'}</div>
- <div class="notice">Operator access is limited. Driver approval, wallet, penalties and operator account controls remain Admin-only.</div>`;
-}
-async function operatorCreateDuty(){
- const pickup=$("opPickup").value.trim(),drop=$("opDrop").value.trim(),amount=Number($("opAmount").value);
- if(!pickup||!drop||!$("opDate").value||!$("opTime").value||!Number.isFinite(amount)||amount<0){alert("Pickup, drop, date, time and valid rate required.");return;}
- try{
-  const ref=await addDoc(collection(db,"duties"),{dutyType:"ONE WAY",pickup,drop,date:$("opDate").value,time:$("opTime").value,vehicle:$("opVehicle").value.trim(),amount,customerName:$("opCustomer").value.trim(),customerMobile:$("opMobile").value.trim(),status:"OPEN",acceptedBy:"",acceptedDriverId:"",acceptedByUid:"",driverId:"",driverName:"",driverMobile:"",rejectedBy:"",rejectedByUid:"",rejectedDriverId:"",cancelledBy:"",cancelledByUid:"",cancelledDriverId:"",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdByOperator:operatorUser.id,createdBy:operatorUser.id});
-  await addDoc(collection(db,"panel_activity"),{userId:operatorUser.id,action:"DUTY_CREATED",dutyId:ref.id,at:serverTimestamp()});
-  alert("Duty created successfully.");["opCustomer","opMobile","opPickup","opDrop","opDate","opTime","opVehicle","opAmount"].forEach(id=>{const el=$(id);if(el)el.value="";});operatorFilter="ALL";renderOperatorPanel();
- }catch(e){alert("Duty create failed: "+e.message);}
-}
-async function operatorLogout(){try{await addDoc(collection(db,"panel_activity"),{userId:operatorUser?.id||"",action:"LOGOUT",at:serverTimestamp()});}catch(e){}if(operatorUserUnsub){operatorUserUnsub();operatorUserUnsub=null;}operatorMode=false;document.body.classList.remove("operatorMode");operatorUser=null;$("app").classList.add("hidden");hideOperatorLogin();}
-window.operatorCreateDuty=operatorCreateDuty;window.operatorLogout=operatorLogout;
-
 function startListeners(){
   unDrivers=onSnapshot(collection(db,"drivers"),snap=>{
     drivers=snap.docs.map(x=>({id:x.id,...x.data()}));
@@ -1591,7 +1515,6 @@ function startListeners(){
   const knownDutyStates={};
   unDuties=onSnapshot(collection(db,"duties"),snap=>{
     const nextDuties=snap.docs.map(x=>({id:x.id,...x.data()}));
-    nextDuties.forEach(d=>{const st=String(d.status||"OPEN").toUpperCase();if(d.createdByOperator&&knownDutyStates[d.id]&&knownDutyStates[d.id]!==st){addDoc(collection(db,"panel_activity"),{userId:d.createdByOperator,action:"DUTY_STATUS_"+st,dutyId:d.id,at:serverTimestamp(),status:st}).catch(console.error);}knownDutyStates[d.id]=st;});
     duties=nextDuties;
 
     // ADMIN-ONLY HISTORY CAPTURE:
@@ -1648,7 +1571,6 @@ function startListeners(){
   onSnapshot(collection(db,"panel_activity"),snap=>{panelActivity=snap.docs.map(x=>({id:x.id,...x.data()}));render();},err=>console.error("Panel activity:",err));
 }
 
-window.showOperatorAdmin=renderOperatorAdmin;
 window.createDuty=createDuty;
 window.approveDriver=approveDriver;
 window.rejectDriver=rejectDriver;
