@@ -5,8 +5,6 @@ import android.os.Bundle;
 import android.webkit.*;
 import android.content.Intent;
 import android.net.Uri;
-import android.view.View;
-import android.view.WindowManager;
 
 public class MainActivity extends Activity {
   private WebView web;
@@ -16,10 +14,10 @@ public class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    getWindow().setStatusBarColor(android.graphics.Color.rgb(35, 48, 91));
-    getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
+    getWindow().setStatusBarColor(android.graphics.Color.rgb(6, 19, 38));
+    getWindow().setNavigationBarColor(android.graphics.Color.rgb(6, 19, 38));
     web = new WebView(this);
-    web.setBackgroundColor(android.graphics.Color.WHITE);
+    web.setBackgroundColor(android.graphics.Color.rgb(243, 246, 250));
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
