@@ -2360,41 +2360,6 @@ window.createDutyFromOCR=async function(){
     return oldRender();
   };
 
-  const oldShowPage = window.showPage;
-  const adminPageStack = [];
-  let navigatingBack = false;
-  function updateAdminBackButton(){
-    let btn=document.getElementById("adminUniversalBack");
-    if(!btn){
-      btn=document.createElement("button");
-      btn.id="adminUniversalBack";
-      btn.type="button";
-      btn.innerHTML="← BACK";
-      btn.setAttribute("aria-label","Go to previous page");
-      btn.onclick=function(){
-        const previous=adminPageStack.length?adminPageStack.pop():"dashboard";
-        navigatingBack=true;
-        window.showPage(previous);
-        navigatingBack=false;
-      };
-      document.body.appendChild(btn);
-    }
-    btn.style.display=(page && page!=="dashboard")?"flex":"none";
-  }
-  window.showPage = function(p){
-    if(!navigatingBack && page && page!==p && page!=="dashboard"){
-      adminPageStack.push(page);
-      if(adminPageStack.length>30)adminPageStack.shift();
-    }
-    oldShowPage(p);
-    updateAdminBackButton();
-    ["ontrip"].forEach(x=>{
-      const el=document.getElementById("nav-"+x); if(el)el.classList.toggle("active",x===p);
-      const mb=document.getElementById("mb-"+x); if(mb)mb.classList.toggle("active",x===p);
-    });
-  };
-  updateAdminBackButton();
-
   function addOnTripNavigation(){
     const side=document.getElementById("sideMenu");
     if(side && !document.getElementById("side-ontrip")){
@@ -2417,58 +2382,38 @@ window.createDutyFromOCR=async function(){
       grid.insertAdjacentHTML("beforeend",`<button id="dashboard-ontrip-action" class="adminAction green" onclick="showPage('ontrip')"><b>🚕 ON TRIP (${count})</b><small>See drivers who started trips after OTP verification.</small></button>`);
     }
   };
+
+  // Universal Back navigation for all Admin pages.
+  const adminBackStack=[];
+  let adminCurrentPage="dashboard";
+  let adminGoingBack=false;
+  const adminBackButton=document.createElement("button");
+  adminBackButton.id="adminUniversalBack";
+  adminBackButton.type="button";
+  adminBackButton.textContent="← BACK";
+  adminBackButton.style.cssText="position:fixed;left:14px;bottom:96px;z-index:2147483647;display:none;align-items:center;justify-content:center;border:0;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px #26345b55;cursor:pointer";
+  document.body.appendChild(adminBackButton);
+  function syncAdminBack(){adminBackButton.style.display=adminCurrentPage==="dashboard"?"none":"flex";}
+  adminBackButton.addEventListener("click",function(){
+    const target=adminBackStack.length?adminBackStack.pop():"dashboard";
+    adminGoingBack=true;
+    window.showPage(target);
+    adminGoingBack=false;
+  });
+  const actualShowPage=window.showPage;
+  window.showPage=function(target){
+    if(!adminGoingBack && target!==adminCurrentPage && adminCurrentPage!=="dashboard"){
+      adminBackStack.push(adminCurrentPage);
+      if(adminBackStack.length>40)adminBackStack.shift();
+    }
+    const result=actualShowPage.apply(this,arguments);
+    adminCurrentPage=target;
+    syncAdminBack();
+    return result;
+  };
+  syncAdminBack();
 })();
 </script>
-
-
-// Universal Admin Back button: attach after the Firebase module has initialized.
-(function(){
-  function installAdminBack(){
-    if(window.__adminBackInstalled)return;
-    if(typeof window.showPage!=="function"){
-      setTimeout(installAdminBack,150);
-      return;
-    }
-    window.__adminBackInstalled=true;
-    const stack=[];
-    let currentPage="dashboard";
-    let goingBack=false;
-    let btn=document.getElementById("adminUniversalBack");
-    if(!btn){
-      btn=document.createElement("button");
-      btn.id="adminUniversalBack";
-      btn.type="button";
-      btn.textContent="← BACK";
-      btn.style.cssText="position:fixed!important;left:14px!important;bottom:96px!important;z-index:2147483647!important;display:none;align-items:center;justify-content:center;border:0;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px #26345b55;cursor:pointer";
-      btn.addEventListener("click",function(){
-        const previous=stack.length?stack.pop():"dashboard";
-        goingBack=true;
-        window.showPage(previous);
-        goingBack=false;
-      });
-      document.body.appendChild(btn);
-    }
-    function sync(){
-      btn.style.display=currentPage==="dashboard"?"none":"flex";
-    }
-    const original=window.showPage;
-    window.showPage=function(p){
-      if(!goingBack && currentPage!==p && currentPage!=="dashboard"){
-        stack.push(currentPage);
-        if(stack.length>40)stack.shift();
-      }
-      const result=original.apply(this,arguments);
-      currentPage=p;
-      sync();
-      return result;
-    };
-    sync();
-    const observer=new MutationObserver(sync);
-    observer.observe(document.body,{childList:true,subtree:true});
-  }
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installAdminBack,{once:true});
-  else installAdminBack();
-})();
 
 </body>
 </html>
