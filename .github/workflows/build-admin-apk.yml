@@ -7,6 +7,8 @@ on:
       - 'app/**'
       - 'build.gradle'
       - 'settings.gradle'
+      - 'index.html'
+      - 'taxi-club-og-operator.webp'
       - '.github/workflows/build-admin-apk.yml'
 jobs:
   build:
