@@ -346,6 +346,10 @@ function driverForDuty(d){
   return null;
 }
 
+function driverAuditFields(id){
+  const d=drivers.find(x=>String(x.id)===String(id)||String(x.uid||"")===String(id)||String(x.driverId||"")===String(id));
+  return d?{driverId:d.id,driverName:d.name||d.driverName||"Driver",driverMobile:d.mobile||d.phone||d.driverMobile||"",vehicleNumber:d.vehicleNumber||d.vehicleNo||"",vehicleModel:d.vehicleModel||d.vehicle||""}:{driverId:String(id||""),driverName:"Driver",driverMobile:"",vehicleNumber:"",vehicleModel:""};
+}
 function driverStatus(d){
   const s=String(d.status||"PENDING").toUpperCase();
   if(d.approved===true||s==="APPROVED"||s==="ACTIVE")return "APPROVED";
@@ -909,8 +913,8 @@ let historyFilter="ALL";
 function renderLatestActivity(){
  const events=[
   ...history.map(x=>({title:String(x.type||x.status||'DUTY UPDATE').replaceAll('_',' '),who:x.driverName||x.acceptedBy||x.completedBy||x.cancelledBy||'Driver',stamp:x.historyCreatedAt||x.completedAt||x.cancelledAt||x.rejectedAt||x.acceptedAt||x.createdAt,detail:[x.driverMobile,x.dutyId||x.id,x.completedBy?'Completed by '+x.completedBy:'',x.cancelledBy?'Cancelled by '+x.cancelledBy:''].filter(Boolean).join(' · '),kind:'DUTY'})),
-  ...walletTransactions.map(x=>({title:String(x.reason||x.action||'WALLET UPDATE').replaceAll('_',' '),who:x.driverName||'Driver',stamp:x.createdAt||x.timestamp,detail:[x.driverMobile,x.note,x.amount?'₹'+Number(x.amount):'',x.recordedBy?'By '+x.recordedBy:''].filter(Boolean).join(' · '),kind:'PENALTY / WALLET'})),
-  ...panelActivity.map(x=>({title:String(x.action||'ADMIN UPDATE').replaceAll('_',' '),who:x.userId||x.actor||'Admin',stamp:x.at||x.createdAt,detail:[x.driverMobile,x.dutyId?'Duty '+x.dutyId:'',x.note,x.amount?'₹'+Number(x.amount):''].filter(Boolean).join(' · '),kind:'PANEL'}))
+  ...walletTransactions.map(x=>({title:String(x.reason||x.action||'WALLET UPDATE').replaceAll('_',' '),who:x.driverName||'Driver',stamp:x.createdAt||x.timestamp,detail:[x.driverMobile,x.vehicleNumber,x.vehicleModel,x.note,x.amount?'₹'+Number(x.amount):'',x.balanceBefore!==undefined?'Balance ₹'+Number(x.balanceBefore)+' → ₹'+Number(x.balanceAfter):'',x.recordedBy?'By '+x.recordedBy:''].filter(Boolean).join(' · '),kind:'PENALTY / WALLET'})),
+  ...panelActivity.map(x=>({title:String(x.action||'ADMIN UPDATE').replaceAll('_',' '),who:x.driverName||x.userId||x.actor||'Admin',stamp:x.at||x.createdAt,detail:[x.driverMobile,x.vehicleNumber,x.vehicleModel,x.dutyId?'Duty '+x.dutyId:'',x.note||x.reason,x.amount?'₹'+Number(x.amount):'',x.status?'Status: '+x.status:''].filter(Boolean).join(' · '),kind:'PANEL'}))
  ].filter(x=>reportMillis(x.stamp)>0).sort((a,b)=>reportMillis(b.stamp)-reportMillis(a.stamp)).slice(0,150);
  const html=events.map(e=>'<div class="activityItem"><div class="row"><b>'+esc(e.title)+'</b><span class="badge">'+esc(e.kind)+'</span></div><div class="muted">'+esc(e.who)+'</div>'+(e.detail?'<div class="muted">'+esc(e.detail)+'</div>':'')+'<div class="muted">🕒 '+esc(reportDate(e.stamp))+'</div></div>').join('');
  $('app').innerHTML='<h1>🕘 LATEST UPDATE HISTORY</h1><div class="sub">Saved updates sorted by latest time.</div><div class="card"><h2>RECENT UPDATES ('+events.length+')</h2>'+(html||'<div class="empty">No saved activity records yet.</div>')+'</div>';
@@ -1046,7 +1050,7 @@ async function approveDriver(id){
       registrationFee:400,
       updatedAt:serverTimestamp()
     });
-    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_APPROVED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
+    await addDoc(collection(db,"panel_activity"),{...driverAuditFields(id),action:"DRIVER_APPROVED",actor:"ADMIN",at:serverTimestamp(),status:"APPROVED"});
     alert("Driver APPROVED.");
   }catch(e){console.error(e);alert("Approve failed: "+e.message);}
 }
@@ -1060,7 +1064,7 @@ async function rejectDriver(id){
       approved:false,
       updatedAt:serverTimestamp()
     });
-    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_REJECTED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
+    await addDoc(collection(db,"panel_activity"),{...driverAuditFields(id),action:"DRIVER_REJECTED",actor:"ADMIN",at:serverTimestamp(),status:"REJECTED"});
     alert("Driver REJECTED.");
   }catch(e){console.error(e);alert("Reject failed: "+e.message);}
 }
@@ -1075,7 +1079,7 @@ async function blockDriver(id){
       blocked:true,
       updatedAt:serverTimestamp()
     });
-    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_BLOCKED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
+    await addDoc(collection(db,"panel_activity"),{...driverAuditFields(id),action:"DRIVER_BLOCKED",actor:"ADMIN",at:serverTimestamp(),status:"BLOCKED"});
     alert("Driver BLOCKED. Driver App will not allow this driver.");
   }catch(e){console.error(e);alert("BLOCK failed: "+e.message);}
 }
@@ -1088,7 +1092,7 @@ async function unblockDriver(id){
       blocked:false,
       updatedAt:serverTimestamp()
     });
-    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_UNBLOCKED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
+    await addDoc(collection(db,"panel_activity"),{...driverAuditFields(id),action:"DRIVER_UNBLOCKED",actor:"ADMIN",at:serverTimestamp(),status:"APPROVED"});
     alert("Driver UNBLOCKED.");
   }catch(e){console.error(e);alert("Unblock failed: "+e.message);}
 }
@@ -1153,7 +1157,7 @@ async function addWallet(id){
         walletUpdatedAt:serverTimestamp(),
         updatedAt:serverTimestamp()
       });
-      tx.set(ledgerRef,{driverId:id,driverName:driver.name||driver.driverName||"Driver",driverMobile:driver.mobile||driver.phone||"",action:"ADD",amount,balanceBefore:old,balanceAfter:next,reason:"ADMIN_WALLET_ADD",createdAt:serverTimestamp()});
+      tx.set(ledgerRef,{driverId:id,driverName:driver.name||driver.driverName||"Driver",driverMobile:driver.mobile||driver.phone||"",vehicleNumber:driver.vehicleNumber||"",vehicleModel:driver.vehicleModel||driver.vehicle||"",action:"ADD",amount,balanceBefore:old,balanceAfter:next,reason:"ADMIN_WALLET_ADD",recordedBy:"ADMIN",actor:"ADMIN",createdAt:serverTimestamp()});
     });
 
     input.value="";
@@ -1195,7 +1199,7 @@ async function deductWallet(id){
         walletUpdatedAt:serverTimestamp(),
         updatedAt:serverTimestamp()
       });
-      tx.set(ledgerRef,{driverId:id,driverName:driver.name||driver.driverName||"Driver",driverMobile:driver.mobile||driver.phone||"",action:"DEDUCT",amount,balanceBefore:old,balanceAfter:next,reason:"ADMIN_WALLET_DEDUCT",createdAt:serverTimestamp()});
+      tx.set(ledgerRef,{driverId:id,driverName:driver.name||driver.driverName||"Driver",driverMobile:driver.mobile||driver.phone||"",vehicleNumber:driver.vehicleNumber||"",vehicleModel:driver.vehicleModel||driver.vehicle||"",action:"DEDUCT",amount,balanceBefore:old,balanceAfter:next,reason:"ADMIN_WALLET_DEDUCT",recordedBy:"ADMIN",actor:"ADMIN",createdAt:serverTimestamp()});
     });
 
     input.value="";
@@ -1246,8 +1250,10 @@ async function cancelDuty(id){
       type:"DUTY_CANCELLED",
       status:"CANCELLED",
       cancelledBy:"ADMIN",
+      historyCreatedAt:serverTimestamp(),
       createdAt:serverTimestamp()
     });
+    await addDoc(collection(db,"panel_activity"),{...driverAuditFields(driverForDuty(d)?.id||d.driverId||d.acceptedDriverId),action:"DUTY_CANCELLED_BY_ADMIN",dutyId:id,note:"Open duty cancelled by Admin",actor:"ADMIN",at:serverTimestamp()});
 
     await deleteDoc(doc(db,"duties",id));
     duties=duties.filter(x=>x.id!==id);
@@ -1296,7 +1302,7 @@ async function cancelAcceptedDuty(id){
             walletUpdatedAt:serverTimestamp(),
             updatedAt:serverTimestamp()
           });
-          tx.set(penaltyLedgerRef,{driverId,driverName:driverData.name||driverData.driverName||d.driverName||"",driverMobile:driverData.mobile||driverData.phone||d.driverMobile||"",action:"DEDUCT",amount:deduction,balanceBefore:old,balanceAfter:next,reason:"DUTY_CANCEL_DEDUCTION",note:cancelReason,dutyId:id,createdAt:serverTimestamp(),recordedBy:"ADMIN"});
+          tx.set(penaltyLedgerRef,{driverId,driverName:driverData.name||driverData.driverName||d.driverName||"",driverMobile:driverData.mobile||driverData.phone||d.driverMobile||"",vehicleNumber:driverData.vehicleNumber||d.vehicleNumber||"",vehicleModel:driverData.vehicleModel||driverData.vehicle||d.vehicleModel||"",action:"DEDUCT",amount:deduction,balanceBefore:old,balanceAfter:next,reason:"DUTY_CANCEL_DEDUCTION",note:cancelReason,dutyId:id,createdAt:serverTimestamp(),recordedBy:"ADMIN",actor:"ADMIN"});
         }
 
         tx.delete(dutyRef);
@@ -1313,8 +1319,10 @@ async function cancelAcceptedDuty(id){
       cancelReason,
       cancellationDeduction:deduction,
       cancelledAt:serverTimestamp(),
+      historyCreatedAt:serverTimestamp(),
       createdAt:serverTimestamp()
     });
+    await addDoc(collection(db,"panel_activity"),{...driverAuditFields(driverId),action:"DUTY_CANCELLED_BY_ADMIN",dutyId:id,amount:deduction,note:cancelReason,actor:"ADMIN",at:serverTimestamp()});
 
     duties=duties.filter(x=>x.id!==id);
     render();
@@ -1376,6 +1384,7 @@ async function completeDuty(id){
 }
 
 function historySafe(d){
+  const driver=driverForDuty(d);
   return {
     dutyId:d.id||"",
     pickup:d.pickup||"",
@@ -1383,8 +1392,8 @@ function historySafe(d){
     date:d.date||"",
     time:d.time||"",
     vehicle:d.vehicle||"",
-    vehicleNumber:d.vehicleNumber||d.driverVehicleNumber||"",
-    vehicleModel:d.vehicleModel||d.driverVehicleModel||"",
+    vehicleNumber:d.vehicleNumber||d.driverVehicleNumber||driver?.vehicleNumber||driver?.vehicleNo||"",
+    vehicleModel:d.vehicleModel||d.driverVehicleModel||driver?.vehicleModel||driver?.vehicle||"",
     km:Number(d.km||0),
     amount:Number(d.amount||0),
     specialService:d.specialService||d.note||"",
@@ -1395,8 +1404,8 @@ function historySafe(d){
     rejectedDriverId:d.rejectedDriverId||"",
     cancelledByUid:d.cancelledByUid||"",
     cancelledDriverId:d.cancelledDriverId||"",
-    driverName:d.driverName||d.acceptedBy||d.rejectedBy||"",
-    driverMobile:d.driverMobile||d.mobile||"",
+    driverName:d.driverName||d.acceptedBy||d.rejectedBy||driver?.name||driver?.driverName||"",
+    driverMobile:d.driverMobile||d.mobile||driver?.mobile||driver?.phone||driver?.driverMobile||"",
     acceptedBy:d.acceptedBy||"",
     rejectedBy:d.rejectedBy||"",
     rejectedByUid:d.rejectedByUid||"",
@@ -1507,8 +1516,9 @@ function renderDriverReport(){
  const penaltyAdds=driverWalletRows.filter(w=>String(w.reason||"").includes("PENALTY")&&w.reason!=="PENALTY_CANCEL" || w.reason==="DUTY_CANCEL_DEDUCTION");
  const penaltyCancels=driverWalletRows.filter(w=>w.reason==="PENALTY_CANCEL");
  const activePenalties=penaltyAdds.filter(w=>!penaltyCancels.some(c=>c.relatedPenaltyId===w.id));
- const walletEvents=driverWalletRows.map(w=>({kind:w.reason==="PENALTY_ADD"?"PENALTY ADDED":w.reason==="PENALTY_CANCEL"?"PENALTY CANCELLED":w.reason==="DUTY_CANCEL_DEDUCTION"?"DUTY CANCELLATION PENALTY":String(w.action).toUpperCase()==="ADD"?"WALLET AMOUNT ADDED":"WALLET AMOUNT DEDUCTED",stamp:w.createdAt||w.timestamp,dutyId:w.dutyId||"-",pickup:"",drop:"",amount:Number(w.amount||0),deduction:["DEDUCT","PENALTY_ADD","DUTY_CANCEL_DEDUCTION"].includes(String(w.action||"").toUpperCase())?Number(w.amount||0):0,detail:`${w.reason||"Wallet transaction"}${w.note?" · "+w.note:""}${w.balanceBefore!==undefined?` · Balance ₹${Number(w.balanceBefore)} → ₹${Number(w.balanceAfter)}`:""}`,source:"WALLET"}));
- const events=[...dutyEvents,...tripEvents,...liveEvents,...walletEvents].sort((a,b)=>reportMillis(b.stamp)-reportMillis(a.stamp));
+ const walletEvents=driverWalletRows.map(w=>({kind:w.reason==="PENALTY_ADD"?"PENALTY ADDED":w.reason==="PENALTY_CANCEL"?"PENALTY CANCELLED":w.reason==="DUTY_CANCEL_DEDUCTION"?"DUTY CANCELLATION PENALTY":String(w.action).toUpperCase()==="ADD"?"WALLET AMOUNT ADDED":"WALLET AMOUNT DEDUCTED",stamp:w.createdAt||w.timestamp,dutyId:w.dutyId||"-",pickup:"",drop:"",amount:Number(w.amount||0),deduction:["DEDUCT","PENALTY_ADD","DUTY_CANCEL_DEDUCTION"].includes(String(w.action||"").toUpperCase())?Number(w.amount||0):0,detail:`${w.reason||"Wallet transaction"}${w.vehicleNumber?" · "+w.vehicleNumber:""}${w.note?" · "+w.note:""}${w.recordedBy?" · By "+w.recordedBy:""}${w.balanceBefore!==undefined?` · Balance ₹${Number(w.balanceBefore)} → ₹${Number(w.balanceAfter)}`:""}`,source:"WALLET"}));
+ const panelEvents=panelActivity.filter(belongs).map(x=>({kind:String(x.action||"ADMIN UPDATE").replaceAll("_"," "),stamp:x.at||x.createdAt,dutyId:x.dutyId||"-",pickup:"",drop:"",amount:Number(x.amount||0),deduction:0,detail:[x.actor||"ADMIN",x.status?"Status: "+x.status:"",x.note||x.reason||""].filter(Boolean).join(" · "),source:"ADMIN / DRIVER"}));
+ const events=[...dutyEvents,...tripEvents,...liveEvents,...walletEvents,...panelEvents].sort((a,b)=>reportMillis(b.stamp)-reportMillis(a.stamp));
  const cancels=events.filter(e=>e.kind==="DUTY CANCELLED");const totalPenalty=events.reduce((a,e)=>a+Number(e.deduction||0),0);
  const accepted=events.filter(e=>e.kind==="DUTY ACCEPTED").length,completed=events.filter(e=>e.kind==="DUTY COMPLETED").length,rejected=events.filter(e=>e.kind==="DUTY REJECTED").length;
  const added=walletEvents.filter(e=>e.kind==="WALLET AMOUNT ADDED").reduce((a,e)=>a+e.amount,0),deducted=walletEvents.filter(e=>e.deduction>0).reduce((a,e)=>a+e.deduction,0);
@@ -1520,14 +1530,14 @@ async function addDriverPenalty(driverId){
  const amount=Number($("driverPenaltyAmount")?.value),note=String($("driverPenaltyReason")?.value||"").trim();
  if(!Number.isFinite(amount)||amount<=0||!note){alert("Enter valid penalty amount and reason.");return;}
  const ledgerRef=doc(collection(db,"wallet_transactions"));
- try{await runTransaction(db,async tx=>{const ref=doc(db,"drivers",driverId),snap=await tx.get(ref);if(!snap.exists())throw new Error("Driver not found");const d=snap.data(),old=Number(d.walletBalance??d.wallet??0),next=old-amount;tx.update(ref,{walletBalance:next,wallet:next,lastWalletAction:"PENALTY_ADD",lastWalletAmount:amount,walletUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()});tx.set(ledgerRef,{driverId,driverName:d.name||d.driverName||"Driver",driverMobile:d.mobile||d.phone||"",action:"DEDUCT",amount,balanceBefore:old,balanceAfter:next,reason:"PENALTY_ADD",note,createdAt:serverTimestamp(),recordedBy:"ADMIN"});});await addDoc(collection(db,"panel_activity"),{action:"PENALTY_ADD",driverId,amount,note,at:serverTimestamp(),actor:"ADMIN"});alert("Penalty added and wallet deducted.");renderDriverReport();}catch(e){alert("Penalty add failed: "+e.message);}
+ try{await runTransaction(db,async tx=>{const ref=doc(db,"drivers",driverId),snap=await tx.get(ref);if(!snap.exists())throw new Error("Driver not found");const d=snap.data(),old=Number(d.walletBalance??d.wallet??0),next=old-amount;tx.update(ref,{walletBalance:next,wallet:next,lastWalletAction:"PENALTY_ADD",lastWalletAmount:amount,walletUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()});tx.set(ledgerRef,{driverId,driverName:d.name||d.driverName||"Driver",driverMobile:d.mobile||d.phone||"",vehicleNumber:d.vehicleNumber||"",vehicleModel:d.vehicleModel||d.vehicle||"",action:"DEDUCT",amount,balanceBefore:old,balanceAfter:next,reason:"PENALTY_ADD",note,createdAt:serverTimestamp(),recordedBy:"ADMIN",actor:"ADMIN"});});await addDoc(collection(db,"panel_activity"),{...driverAuditFields(driverId),action:"PENALTY_ADD",driverId,amount,note,reason:note,at:serverTimestamp(),actor:"ADMIN"});alert("Penalty added and wallet deducted.");renderDriverReport();}catch(e){alert("Penalty add failed: "+e.message);}
 }
 async function cancelDriverPenalty(penaltyId){
  const original=walletTransactions.find(w=>w.id===penaltyId&&w.reason==="PENALTY_ADD");if(!original)return;
  if(walletTransactions.some(w=>w.reason==="PENALTY_CANCEL"&&w.relatedPenaltyId===penaltyId)){alert("Already cancelled.");return;}
  if(!confirm("Cancel / waive ₹"+Number(original.amount||0)+" and refund to wallet?"))return;
  const amount=Number(original.amount||0),ledgerRef=doc(collection(db,"wallet_transactions"));
- try{await runTransaction(db,async tx=>{const ref=doc(db,"drivers",original.driverId),snap=await tx.get(ref);if(!snap.exists())throw new Error("Driver not found");const d=snap.data(),old=Number(d.walletBalance??d.wallet??0),next=old+amount;tx.update(ref,{walletBalance:next,wallet:next,lastWalletAction:"PENALTY_CANCEL",lastWalletAmount:amount,walletUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()});tx.set(ledgerRef,{driverId:original.driverId,driverName:original.driverName||"",driverMobile:original.driverMobile||"",action:"ADD",amount,balanceBefore:old,balanceAfter:next,reason:"PENALTY_CANCEL",note:"Penalty cancelled / waived by Admin",relatedPenaltyId:penaltyId,createdAt:serverTimestamp(),recordedBy:"ADMIN"});});await addDoc(collection(db,"panel_activity"),{action:"PENALTY_CANCEL",driverId:original.driverId,amount,relatedPenaltyId:penaltyId,at:serverTimestamp(),actor:"ADMIN"});alert("Penalty cancelled and refunded.");renderDriverReport();}catch(e){alert("Penalty cancel failed: "+e.message);}
+ try{await runTransaction(db,async tx=>{const ref=doc(db,"drivers",original.driverId),snap=await tx.get(ref);if(!snap.exists())throw new Error("Driver not found");const d=snap.data(),old=Number(d.walletBalance??d.wallet??0),next=old+amount;tx.update(ref,{walletBalance:next,wallet:next,lastWalletAction:"PENALTY_CANCEL",lastWalletAmount:amount,walletUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()});tx.set(ledgerRef,{driverId:original.driverId,driverName:original.driverName||"",driverMobile:original.driverMobile||"",vehicleNumber:original.vehicleNumber||"",vehicleModel:original.vehicleModel||"",action:"ADD",amount,balanceBefore:old,balanceAfter:next,reason:"PENALTY_CANCEL",note:"Penalty cancelled / waived by Admin",relatedPenaltyId:penaltyId,createdAt:serverTimestamp(),recordedBy:"ADMIN",actor:"ADMIN"});});await addDoc(collection(db,"panel_activity"),{...driverAuditFields(original.driverId),action:"PENALTY_CANCEL",driverId:original.driverId,amount,relatedPenaltyId:penaltyId,note:"Penalty cancelled / waived by Admin",at:serverTimestamp(),actor:"ADMIN"});alert("Penalty cancelled and refunded.");renderDriverReport();}catch(e){alert("Penalty cancel failed: "+e.message);}
 }
 window.addDriverPenalty=addDriverPenalty;window.cancelDriverPenalty=cancelDriverPenalty;
 async function createOperator(){const id=$("newOperatorId")?.value.trim(),pw=$("newOperatorPassword")?.value||"";if(!id||pw.length<6){alert("Enter User ID and password (minimum 6 characters).");return;}try{await setDoc(doc(db,"panel_users",id),{passwordHash:await simpleHash(pw),active:true,createdAt:serverTimestamp(),role:"operator"});alert("Operator created. Share the same website link and credentials.");renderOperatorAdmin();}catch(e){alert("Create user failed: "+e.message);}}
