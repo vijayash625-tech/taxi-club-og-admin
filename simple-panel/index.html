@@ -63,6 +63,7 @@ if(!pickup||!date||!time||!km||amount<0||(type!=='LOCAL RENTAL'&&!drop)){alert('
 try{await addDoc(collection(db,'duties'),{dutyType:type,rentalHours:type==='LOCAL RENTAL'?rentalHours:0,pickup,drop,date,time,vehicle:$('vehicle').value,km,amount,customerName:$('customerName').value.trim(),customerMobile:$('customerMobile').value.trim(),specialService:$('specialService').value.trim(),note:$('specialService').value.trim(),status:'OPEN',acceptedBy:'',acceptedDriverId:'',acceptedByUid:'',driverId:'',driverName:'',driverMobile:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});alert('Duty saved successfully');page='open';render()}catch(err){alert('Duty save failed: '+err.message)}}
 window.startPanel=()=>{if(unD)unD();if(unR)unR();unD=onSnapshot(collection(db,'duties'),s=>{duties=s.docs.map(x=>({id:x.id,...x.data()}));render()},e=>alert('Duty read error: '+e.message));unR=onSnapshot(collection(db,'drivers'),s=>{drivers=s.docs.map(x=>({id:x.id,...x.data()}));render()},e=>console.warn(e));render()};
 window.stopPanel=()=>{if(unD)unD();if(unR)unR();unD=unR=null};
+if(!document.getElementById('panel').classList.contains('hidden'))window.startPanel();
 window.showPage=p=>{page=p;render()};
 </script>
 </body></html>
