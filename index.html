@@ -172,7 +172,7 @@ body.operatorMode main#app{display:block!important;max-width:980px;padding-top:2
 </header>
 
 <div class="menuBar"><button class="menuBtn" onclick="toggleMenu()" aria-label="Open menu">☰</button><div class="menuTitle">TAXI CLUB OG <span>ADMIN</span></div><div id="menuConnection" class="menuDot">●</div></div>
-<div id="sideMenu" class="sideMenu"><div class="sideHead"><div><b>🚕 TAXI CLUB OG</b><small>ADMIN MENU</small></div><button onclick="toggleMenu()">✕</button></div><button onclick="showPage('dashboard');toggleMenu()">🏠 <span>DASHBOARD</span></button><button onclick="showPage('duty');toggleMenu()">🚕 <span>DUTY MANAGEMENT</span></button><button onclick="showPage('drivers');toggleMenu()">👨‍✈️ <span>DRIVER LIST</span></button><button onclick="showPage('open');toggleMenu()">🟢 <span>OPEN DUTIES</span></button><button onclick="showPage('accepted');toggleMenu()">✅ <span>ACCEPTED DUTIES</span></button><button onclick="showPage('all');toggleMenu()">📚 <span>ALL DUTIES</span></button><button onclick="showPage('history');toggleMenu()">📋 <span>FULL HISTORY</span></button><button onclick="showOperatorAdmin();toggleMenu()">👥 <span>OPERATOR ACCESS</span></button></div>
+<div id="sideMenu" class="sideMenu"><div class="sideHead"><div><b>🚕 TAXI CLUB OG</b><small>ADMIN MENU</small></div><button onclick="toggleMenu()">✕</button></div><button onclick="showPage('dashboard');toggleMenu()">🏠 <span>DASHBOARD</span></button><button onclick="showPage('duty');toggleMenu()">🚕 <span>DUTY MANAGEMENT</span></button><button onclick="showPage('drivers');toggleMenu()">👨‍✈️ <span>DRIVER LIST</span></button><button onclick="filterDriverStatus('APPROVED');toggleMenu()">🟢 <span>ACTIVATED DRIVERS</span></button><button onclick="filterDriverStatus('PENDING');toggleMenu()">🟡 <span>PENDING DRIVERS</span></button><button onclick="showPage('open');toggleMenu()">🟢 <span>OPEN DUTIES</span></button><button onclick="showPage('accepted');toggleMenu()">✅ <span>ACCEPTED DUTIES</span></button><button onclick="showPage('all');toggleMenu()">📚 <span>ALL DUTIES</span></button><button onclick="showPage('history');toggleMenu()">📋 <span>FULL HISTORY</span></button><button onclick="showOperatorAdmin();toggleMenu()">👥 <span>OPERATOR ACCESS</span></button></div>
 <div id="menuBackdrop" class="menuBackdrop" onclick="toggleMenu()"></div>
 <nav class="desktopNav"><button id="nav-dashboard" onclick="showPage('dashboard')">🏠 DASHBOARD</button><button id="nav-duty" onclick="showPage('duty')">🚕 DUTY</button><button id="nav-drivers" onclick="showPage('drivers')">👨‍✈️ DRIVERS</button><button id="nav-open" onclick="showPage('open')">🟢 OPEN</button><button id="nav-accepted" onclick="showPage('accepted')">✅ ACCEPTED</button><button id="nav-all" onclick="showPage('all')">📚 ALL DUTIES</button><button id="nav-history" onclick="showPage('history')">📋 HISTORY</button></nav><div class="mobileBottomNav"><button id="mb-dashboard" onclick="showPage('dashboard')"><b>🏠</b>HOME</button><button id="mb-duty" onclick="showPage('duty')"><b>🚕</b>DUTY</button><button id="mb-all" onclick="showPage('all')"><b>📚</b>ALL DUTIES</button><button id="mb-history" onclick="showPage('history')"><b>📋</b>HISTORY</button></div>
 
@@ -293,7 +293,7 @@ function cleanDutyAddress(value){
 }
 
 
-window.showPage=function(p){page=p;["dashboard","duty","drivers","open","accepted","all","history","ontrip","driverReport"].forEach(x=>{const el=$("nav-"+x);if(el)el.classList.toggle("active",x===p);const mb=$("mb-"+x);if(mb)mb.classList.toggle("active",x===p);});render();window.scrollTo({top:0,behavior:"smooth"});};
+window.showPage=function(p){page=p;["dashboard","duty","drivers","open","accepted","all","history","ontrip","driverReport","activity"].forEach(x=>{const el=$("nav-"+x);if(el)el.classList.toggle("active",x===p);const mb=$("mb-"+x);if(mb)mb.classList.toggle("active",x===p);});render();window.scrollTo({top:0,behavior:"smooth"});};
 window.toggleMenu=function(){$("sideMenu").classList.toggle("open");$("menuBackdrop").classList.toggle("open");};
 
 function setConnected(ok){
@@ -362,6 +362,7 @@ function render(){
   if(page==="history")renderHistory();
   if(page==="ontrip")renderOnTrip();
   if(page==="driverReport")renderDriverReport();
+  if(page==="activity")renderLatestActivity();
 }
 
 function renderDashboard(){
@@ -904,6 +905,15 @@ function acceptedCard(d){
 
 let historyFilter="ALL";
 
+function renderLatestActivity(){
+ const events=[
+  ...history.map(x=>({title:String(x.type||x.status||'DUTY UPDATE').replaceAll('_',' '),who:x.driverName||x.acceptedBy||x.completedBy||x.cancelledBy||'Driver',stamp:x.historyCreatedAt||x.completedAt||x.cancelledAt||x.rejectedAt||x.acceptedAt||x.createdAt,detail:[x.driverMobile,x.dutyId||x.id,x.completedBy?'Completed by '+x.completedBy:'',x.cancelledBy?'Cancelled by '+x.cancelledBy:''].filter(Boolean).join(' · '),kind:'DUTY'})),
+  ...walletTransactions.map(x=>({title:String(x.reason||x.action||'WALLET UPDATE').replaceAll('_',' '),who:x.driverName||'Driver',stamp:x.createdAt||x.timestamp,detail:[x.driverMobile,x.note,x.amount?'₹'+Number(x.amount):'',x.recordedBy?'By '+x.recordedBy:''].filter(Boolean).join(' · '),kind:'PENALTY / WALLET'})),
+  ...panelActivity.map(x=>({title:String(x.action||'ADMIN UPDATE').replaceAll('_',' '),who:x.userId||x.actor||'Admin',stamp:x.at||x.createdAt,detail:[x.driverMobile,x.dutyId?'Duty '+x.dutyId:'',x.note,x.amount?'₹'+Number(x.amount):''].filter(Boolean).join(' · '),kind:'PANEL'}))
+ ].filter(x=>reportMillis(x.stamp)>0).sort((a,b)=>reportMillis(b.stamp)-reportMillis(a.stamp)).slice(0,150);
+ const html=events.map(e=>'<div class="activityItem"><div class="row"><b>'+esc(e.title)+'</b><span class="badge">'+esc(e.kind)+'</span></div><div class="muted">'+esc(e.who)+'</div>'+(e.detail?'<div class="muted">'+esc(e.detail)+'</div>':'')+'<div class="muted">🕒 '+esc(reportDate(e.stamp))+'</div></div>').join('');
+ $('app').innerHTML='<h1>🕘 LATEST UPDATE HISTORY</h1><div class="sub">Saved updates sorted by latest time.</div><div class="card"><h2>RECENT UPDATES ('+events.length+')</h2>'+(html||'<div class="empty">No saved activity records yet.</div>')+'</div>';
+}
 function renderHistory(){
   const all=[...history].sort((a,b)=>stampMillis(b.historyCreatedAt||b.createdAt||b.completedAt||b.cancelledAt||b.rejectedAt||b.acceptedAt)-stampMillis(a.historyCreatedAt||a.createdAt||a.completedAt||a.cancelledAt||a.rejectedAt||a.acceptedAt));
   const rows=historyFilter==="ALL"?all:all.filter(h=>String(h.type||h.status||"").toUpperCase().includes(historyFilter));
