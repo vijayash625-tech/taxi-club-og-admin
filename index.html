@@ -131,9 +131,8 @@ body{background:radial-gradient(circle at 0% 0%,#e7f4ff 0,#f7f9ff 28%,transparen
 @media(max-width:650px){.homeActionGrid{gap:11px}.homeAction{min-height:135px;padding:16px 13px}.homeAction b{font-size:13px}.mobileBottomNav{display:none!important}}
 </style>
 <style>
-#adminUniversalBack{position:fixed;left:14px;bottom:96px;z-index:99999;display:none;align-items:center;justify-content:center;gap:7px;border:0;border-radius:999px;padding:13px 19px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:14px;font-weight:900;letter-spacing:.3px;box-shadow:0 8px 24px #26345b40;cursor:pointer}
-#adminUniversalBack:active{transform:scale(.97)}
 </style>
+<style>#adminUniversalBack{position:fixed;left:14px;bottom:96px;z-index:2147483647;display:none;align-items:center;justify-content:center;border:0;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px #26345b55;cursor:pointer}#adminUniversalBack:active{transform:scale(.97)}</style>
 </head>
 <body>
 
@@ -2383,35 +2382,38 @@ window.createDutyFromOCR=async function(){
     }
   };
 
-  // Universal Back navigation for all Admin pages.
-  const adminBackStack=[];
-  let adminCurrentPage="dashboard";
-  let adminGoingBack=false;
-  const adminBackButton=document.createElement("button");
-  adminBackButton.id="adminUniversalBack";
-  adminBackButton.type="button";
-  adminBackButton.textContent="← BACK";
-  adminBackButton.style.cssText="position:fixed;left:14px;bottom:96px;z-index:2147483647;display:none;align-items:center;justify-content:center;border:0;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px #26345b55;cursor:pointer";
-  document.body.appendChild(adminBackButton);
-  function syncAdminBack(){adminBackButton.style.display=adminCurrentPage==="dashboard"?"none":"flex";}
-  adminBackButton.addEventListener("click",function(){
-    const target=adminBackStack.length?adminBackStack.pop():"dashboard";
-    adminGoingBack=true;
-    window.showPage(target);
-    adminGoingBack=false;
+
+})();
+</script>
+
+
+<button id="adminUniversalBack" type="button" style="display:none">← BACK</button>
+<script>
+(function(){
+  var stack=[], current="dashboard", backClick=false;
+  var btn=document.getElementById("adminUniversalBack");
+  function sync(){btn.style.display=current==="dashboard"?"none":"flex";}
+  btn.addEventListener("click",function(){
+    var target=stack.length?stack.pop():"dashboard";
+    backClick=true;
+    if(typeof window.showPage==="function") window.showPage(target);
+    current=target;
+    backClick=false;
+    sync();
   });
-  const actualShowPage=window.showPage;
-  window.showPage=function(target){
-    if(!adminGoingBack && target!==adminCurrentPage && adminCurrentPage!=="dashboard"){
-      adminBackStack.push(adminCurrentPage);
-      if(adminBackStack.length>40)adminBackStack.shift();
-    }
-    const result=actualShowPage.apply(this,arguments);
-    adminCurrentPage=target;
-    syncAdminBack();
-    return result;
-  };
-  syncAdminBack();
+  document.addEventListener("click",function(e){
+    if(e.target===btn || btn.contains(e.target)) return;
+    var node=e.target.closest && e.target.closest("[onclick]");
+    if(!node)return;
+    var attr=node.getAttribute("onclick")||"";
+    var match=attr.match(/showPage\(['"]([^'"]+)['"]\)/);
+    var next=match?match[1]:(/filterDriverStatus/.test(attr)?"drivers":null);
+    if(!next || next===current)return;
+    if(!backClick && current!=="dashboard")stack.push(current);
+    current=next;
+    sync();
+  },true);
+  sync();
 })();
 </script>
 
