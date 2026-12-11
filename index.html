@@ -156,14 +156,8 @@ body.operatorMode main#app{display:block!important;max-width:980px;padding-top:2
            onkeydown="if(event.key==='Enter')adminLogin()">
     <button class="loginBtn" onclick="adminLogin()">🔐 LOGIN TO ADMIN PANEL</button>
     <div id="loginError" class="loginError">Invalid Admin ID or Password</div>
-    <p class="loginHint">Admin access only</p><button type="button" class="btn gray" style="width:100%;margin-top:8px" onclick="showOperatorLogin()">OPERATOR LOGIN</button>
+    <p class="loginHint">Admin access only</p>
   </div>
-</div>
-<div id="operatorGate" style="display:none;position:fixed;inset:0;z-index:10000;background:linear-gradient(145deg,#f7fbff,#eef9f4);align-items:center;justify-content:center;padding:20px">
- <div class="loginBox"><div class="loginLogo">🚕</div><h2>TAXI CLUB OG</h2><p>OPERATOR PANEL LOGIN</p>
- <label>USER ID</label><input id="operatorId" autocomplete="username" placeholder="Enter User ID">
- <label>PASSWORD</label><input id="operatorPassword" type="password" autocomplete="current-password" placeholder="Enter Password">
- <button class="loginBtn" onclick="operatorLogin()">LOGIN</button><button class="btn gray" style="width:100%;margin-top:8px" onclick="hideOperatorLogin()">BACK</button><div id="operatorError" class="loginError"></div></div>
 </div>
 
 <header class="top">
@@ -172,7 +166,7 @@ body.operatorMode main#app{display:block!important;max-width:980px;padding-top:2
 </header>
 
 <div class="menuBar"><button class="menuBtn" onclick="toggleMenu()" aria-label="Open menu">☰</button><div class="menuTitle">TAXI CLUB OG <span>ADMIN</span></div><div id="menuConnection" class="menuDot">●</div></div>
-<div id="sideMenu" class="sideMenu"><div class="sideHead"><div><b>🚕 TAXI CLUB OG</b><small>ADMIN MENU</small></div><button onclick="toggleMenu()">✕</button></div><button onclick="showPage('dashboard');toggleMenu()">🏠 <span>DASHBOARD</span></button><button onclick="showPage('duty');toggleMenu()">🚕 <span>DUTY MANAGEMENT</span></button><button onclick="showPage('drivers');toggleMenu()">👨‍✈️ <span>DRIVER LIST</span></button><button onclick="filterDriverStatus('APPROVED');toggleMenu()">🟢 <span>ACTIVATED DRIVERS</span></button><button onclick="filterDriverStatus('PENDING');toggleMenu()">🟡 <span>PENDING DRIVERS</span></button><button onclick="showPage('open');toggleMenu()">🟢 <span>OPEN DUTIES</span></button><button onclick="showPage('accepted');toggleMenu()">✅ <span>ACCEPTED DUTIES</span></button><button onclick="showPage('all');toggleMenu()">📚 <span>ALL DUTIES</span></button><button onclick="showPage('history');toggleMenu()">📋 <span>FULL HISTORY</span></button><button onclick="showOperatorAdmin();toggleMenu()">👥 <span>OPERATOR ACCESS</span></button></div>
+<div id="sideMenu" class="sideMenu"><div class="sideHead"><div><b>🚕 TAXI CLUB OG</b><small>ADMIN MENU</small></div><button onclick="toggleMenu()">✕</button></div><button onclick="showPage('dashboard');toggleMenu()">🏠 <span>DASHBOARD</span></button><button onclick="showPage('duty');toggleMenu()">🚕 <span>DUTY MANAGEMENT</span></button><button onclick="showPage('drivers');toggleMenu()">👨‍✈️ <span>DRIVER LIST</span></button><button onclick="filterDriverStatus('APPROVED');toggleMenu()">🟢 <span>ACTIVATED DRIVERS</span></button><button onclick="filterDriverStatus('PENDING');toggleMenu()">🟡 <span>PENDING DRIVERS</span></button><button onclick="showPage('open');toggleMenu()">🟢 <span>OPEN DUTIES</span></button><button onclick="showPage('accepted');toggleMenu()">✅ <span>ACCEPTED DUTIES</span></button><button onclick="showPage('all');toggleMenu()">📚 <span>ALL DUTIES</span></button><button onclick="showPage('history');toggleMenu()">📋 <span>FULL HISTORY</span></button></div>
 <div id="menuBackdrop" class="menuBackdrop" onclick="toggleMenu()"></div>
 <nav class="desktopNav"><button id="nav-dashboard" onclick="showPage('dashboard')">🏠 DASHBOARD</button><button id="nav-duty" onclick="showPage('duty')">🚕 DUTY</button><button id="nav-drivers" onclick="showPage('drivers')">👨‍✈️ DRIVERS</button><button id="nav-open" onclick="showPage('open')">🟢 OPEN</button><button id="nav-accepted" onclick="showPage('accepted')">✅ ACCEPTED</button><button id="nav-all" onclick="showPage('all')">📚 ALL DUTIES</button><button id="nav-history" onclick="showPage('history')">📋 HISTORY</button></nav><div class="mobileBottomNav"><button id="mb-dashboard" onclick="showPage('dashboard')"><b>🏠</b>HOME</button><button id="mb-duty" onclick="showPage('duty')"><b>🚕</b>DUTY</button><button id="mb-all" onclick="showPage('all')"><b>📚</b>ALL DUTIES</button><button id="mb-history" onclick="showPage('history')"><b>📋</b>HISTORY</button></div>
 
@@ -210,8 +204,6 @@ window.adminLogin = function(){
   }
 };
 
-function showOperatorLogin(){document.getElementById("loginGate").style.display="none";document.getElementById("operatorGate").style.display="flex";}
-function hideOperatorLogin(){document.getElementById("operatorGate").style.display="none";document.getElementById("loginGate").style.display="flex";}
 </script>
 
 <script type="module">
@@ -1540,10 +1532,6 @@ async function cancelDriverPenalty(penaltyId){
  try{await runTransaction(db,async tx=>{const ref=doc(db,"drivers",original.driverId),snap=await tx.get(ref);if(!snap.exists())throw new Error("Driver not found");const d=snap.data(),old=Number(d.walletBalance??d.wallet??0),next=old+amount;tx.update(ref,{walletBalance:next,wallet:next,lastWalletAction:"PENALTY_CANCEL",lastWalletAmount:amount,walletUpdatedAt:serverTimestamp(),updatedAt:serverTimestamp()});tx.set(ledgerRef,{driverId:original.driverId,driverName:original.driverName||"",driverMobile:original.driverMobile||"",vehicleNumber:original.vehicleNumber||"",vehicleModel:original.vehicleModel||"",action:"ADD",amount,balanceBefore:old,balanceAfter:next,reason:"PENALTY_CANCEL",note:"Penalty cancelled / waived by Admin",relatedPenaltyId:penaltyId,createdAt:serverTimestamp(),recordedBy:"ADMIN",actor:"ADMIN"});});await addDoc(collection(db,"panel_activity"),{...driverAuditFields(original.driverId),action:"PENALTY_CANCEL",driverId:original.driverId,amount,relatedPenaltyId:penaltyId,note:"Penalty cancelled / waived by Admin",at:serverTimestamp(),actor:"ADMIN"});alert("Penalty cancelled and refunded.");renderDriverReport();}catch(e){alert("Penalty cancel failed: "+e.message);}
 }
 window.addDriverPenalty=addDriverPenalty;window.cancelDriverPenalty=cancelDriverPenalty;
-async function createOperator(){const id=$("newOperatorId")?.value.trim(),pw=$("newOperatorPassword")?.value||"";if(!id||pw.length<6){alert("Enter User ID and password (minimum 6 characters).");return;}try{await setDoc(doc(db,"panel_users",id),{passwordHash:await simpleHash(pw),active:true,createdAt:serverTimestamp(),role:"operator"});alert("Operator created. Share the same website link and credentials.");renderOperatorAdmin();}catch(e){alert("Create user failed: "+e.message);}}
-async function toggleOperator(id,active){try{await updateDoc(doc(db,"panel_users",id),{active});await addDoc(collection(db,"panel_activity"),{userId:id,action:active?"UNBLOCK":"BLOCK",at:serverTimestamp(),actor:"ADMIN"});renderOperatorAdmin();}catch(e){alert("Update failed: "+e.message);}}
-async function renderOperatorAdmin(){try{const snap=await getDocs(collection(db,"panel_users"));const users=snap.docs.map(d=>({id:d.id,...d.data()}));$("app").innerHTML=`<h1>👥 Operator Access</h1><div class="card"><h2>Create Operator Login</h2><div class="field"><label>USER ID</label><input id="newOperatorId" placeholder="Choose ID"></div><div class="field"><label>PASSWORD (MIN 6 CHARACTERS)</label><input id="newOperatorPassword" type="password" placeholder="Choose password"></div><button class="btn primary" onclick="createOperator()">CREATE LOGIN</button></div><div class="card"><h2>Users / Block & Unblock</h2>${users.map(u=>`<div class="duty"><b>${esc(u.id)}</b> <span class="badge ${u.active?"approved":"blocked"}">${u.active?"ACTIVE":"BLOCKED"}</span><button class="btn ${u.active?"red":"green"}" onclick="toggleOperator('${esc(u.id)}',${!u.active})">${u.active?"BLOCK":"UNBLOCK"}</button></div>`).join("")||"No operators created."}</div><div class="card"><h2>Recent Operator Activity</h2><div id="operatorActivityList">Loading...</div></div>`;const logs=await getDocs(collection(db,"panel_activity"));const rows=logs.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>reportMillis(b.at)-reportMillis(a.at)).slice(0,100);$("operatorActivityList").innerHTML=rows.map(x=>`<div class="duty"><b>${esc(x.userId||x.actor||"User")} — ${esc(x.action||"ACTION")}</b><div class="muted">${esc(reportDate(x.at))} ${x.amount?"· ₹"+Number(x.amount):""}</div></div>`).join("")||"No activity yet.";}catch(e){$("app").innerHTML=`<div class="notice">Operator management needs Firestore read/write access: ${esc(e.message)}</div>`;}}
-window.createOperator=createOperator;window.toggleOperator=toggleOperator;
 let operatorFilter="ALL";
 function operatorDutyGroup(d){
  const s=statusOf(d);
