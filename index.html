@@ -250,6 +250,7 @@ let page="dashboard";
 let drivers=[];
 let duties=[];
 let history=[];
+let tripRecords=[];
 let walletTransactions=[];
 let unDrivers=null;
 let unDuties=null;
@@ -1206,8 +1207,10 @@ async function cancelAcceptedDuty(id){
   const dr=driverForDuty(d);
   const driverId=dr?.id||d.acceptedDriverId||d.driverId;
   const deduction=150;
-
+  const cancelReason=prompt("Enter cancellation reason (required):")?.trim();
+  if(!cancelReason)return;
   if(!confirm("Cancel accepted duty?\n₹150 will be deducted from the driver's wallet."))return;
+  const penaltyLedgerRef=doc(collection(db,"wallet_transactions"));
 
   try{
     if(driverId){
@@ -1224,6 +1227,7 @@ async function cancelAcceptedDuty(id){
         const next=old-deduction;
 
         if(ds.exists()){
+          const driverData=ds.data();
           tx.update(driverRef,{
             walletBalance:next,
             wallet:next,
@@ -1232,6 +1236,7 @@ async function cancelAcceptedDuty(id){
             walletUpdatedAt:serverTimestamp(),
             updatedAt:serverTimestamp()
           });
+          tx.set(penaltyLedgerRef,{driverId,driverName:driverData.name||driverData.driverName||d.driverName||"",driverMobile:driverData.mobile||driverData.phone||d.driverMobile||"",action:"DEDUCT",amount:deduction,balanceBefore:old,balanceAfter:next,reason:"DUTY_CANCEL_DEDUCTION",note:cancelReason,dutyId:id,createdAt:serverTimestamp(),recordedBy:"ADMIN"});
         }
 
         tx.delete(dutyRef);
@@ -1245,7 +1250,9 @@ async function cancelAcceptedDuty(id){
       type:"DUTY_CANCELLED",
       status:"CANCELLED",
       cancelledBy:"ADMIN",
+      cancelReason,
       cancellationDeduction:deduction,
+      cancelledAt:serverTimestamp(),
       createdAt:serverTimestamp()
     });
 
@@ -1401,22 +1408,43 @@ window.viewDriverDocuments=function(id){
 let driverReportQuery="";
 function reportMillis(v){if(!v)return 0;if(typeof v.toMillis==="function")return v.toMillis();if(typeof v.toDate==="function")return v.toDate().getTime();if(typeof v==="number")return v;if(v.seconds)return Number(v.seconds)*1000;const n=Date.parse(v);return Number.isFinite(n)?n:0;}
 function reportDate(v){const n=reportMillis(v);return n?new Date(n).toLocaleString("en-IN"):"Time not recorded";}
-function openDriverReport(id){const d=drivers.find(x=>x.id===id);if(!d)return;driverReportQuery=String(d.mobile||d.phone||"");showPage("driverReport");}
+function openDriverReport(id){const d=drivers.find(x=>x.id===id);if(!d)return;driverReportQuery=String(d.mobile||d.phone||d.driverMobile||d.phoneNumber||"");showPage("driverReport");}
+window.openDriverReport=openDriverReport;
 function renderDriverReport(){
  const mobile=String(driverReportQuery||"").replace(/\D/g,"").slice(-10);
- const driver=drivers.find(d=>String(d.mobile||d.phone||d.driverMobile||"").replace(/\D/g,"").slice(-10)===mobile);
- if(!driver){$("app").innerHTML=`<h1>📊 Driver Full Activity Report</h1><div class="sub">Search by registered mobile number.</div><div class="card"><div class="field"><label>DRIVER MOBILE NUMBER</label><input id="driverReportMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter 10 digit mobile number" value="${esc(driverReportQuery)}"></div><div class="actions"><button class="btn primary" onclick="searchDriverReport()">🔎 SEARCH DRIVER</button></div></div>`;return;}
- const uid=String(driver.uid||driver.driverUid||driver.id||"");
- const belongs=h=>{const hm=String(h.driverMobile||h.mobile||h.phone||"").replace(/\D/g,"").slice(-10);return hm===mobile||[h.driverId,h.acceptedDriverId,h.acceptedByUid,h.cancelledByUid,h.cancelledDriverId,h.rejectedByUid,h.rejectedDriverId,h.completedByUid].some(v=>String(v||"")===uid);};
- const dutyEvents=history.filter(belongs).map(h=>{const type=String(h.type||h.status||"").toUpperCase();const cancelled=type.includes("CANCEL");const deduction=Number(h.cancellationDeduction||h.walletDeduction||h.penaltyAmount||0);return {kind:cancelled?"DUTY CANCELLED":type.includes("ACCEPT")?"DUTY ACCEPTED":type.includes("COMPLETE")?"DUTY COMPLETED":type.includes("REJECT")?"DUTY REJECTED":type,stamp:h.cancelledAt||h.acceptedAt||h.completedAt||h.rejectedAt||h.historyCreatedAt||h.createdAt,dutyId:h.dutyId||h.id||"-",pickup:h.pickup||"",drop:h.drop||"",amount:Number(h.amount||0),deduction,detail:deduction?`Penalty / wallet deduction ₹${deduction}`:"",source:"DUTY"};});
- const driverWalletRows=walletTransactions.filter(w=>String(w.driverId||"")===String(driver.id)||String(w.driverMobile||"").replace(/\D/g,"").slice(-10)===mobile);
- const penaltyAdds=driverWalletRows.filter(w=>w.reason==="PENALTY_ADD");
+ const norm=v=>String(v??"").replace(/\D/g,"").slice(-10);
+ const driver=drivers.find(d=>[d.mobile,d.phone,d.driverMobile,d.phoneNumber,d.contactNumber,d.whatsapp].some(v=>norm(v)===mobile));
+ if(!driver){$("app").innerHTML=`<h1>📊 Driver Full Activity Report</h1><div class="sub">Search by registered mobile number.</div><div class="card"><div class="field"><label>DRIVER MOBILE NUMBER</label><input id="driverReportMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter 10 digit mobile number" value="${esc(driverReportQuery)}"></div><div class="actions"><button class="btn primary" onclick="searchDriverReport()">🔎 SEARCH DRIVER</button><button class="btn gray" onclick="showPage('drivers')">BACK</button></div></div>`;return;}
+ const ids=new Set([driver.id,driver.uid,driver.driverUid,driver.driverId,driver.authUid].filter(Boolean).map(String));
+ const mobileFields=[driver.mobile,driver.phone,driver.driverMobile,driver.phoneNumber,driver.contactNumber,driver.whatsapp].filter(Boolean).map(norm);
+ const belongs=h=>{
+   const hMob=[h.driverMobile,h.mobile,h.phone,h.phoneNumber,h.contactNumber].some(v=>mobileFields.includes(norm(v))||norm(v)===mobile);
+   const hIds=[h.driverId,h.acceptedDriverId,h.acceptedByUid,h.cancelledByUid,h.cancelledDriverId,h.rejectedByUid,h.rejectedDriverId,h.completedByUid,h.driverUid,h.uid,h.assignedDriverId].filter(Boolean).map(String);
+   return hMob||hIds.some(v=>ids.has(v));
+ };
+ const toEvent=h=>{
+   const type=String(h.type||h.status||"ACTIVITY").toUpperCase();
+   const cancelled=type.includes("CANCEL")||type.includes("DELETE");
+   const rejected=type.includes("REJECT");
+   const completed=type.includes("COMPLETE")||type.includes("TRIP_COMPLETED");
+   const accepted=type.includes("ACCEPT");
+   const deduction=Number(h.cancellationDeduction||h.walletDeduction||h.penaltyAmount||h.deduction||0);
+   const why=h.cancelReason||h.cancellationReason||h.reason||h.note||h.specialService||"";
+   return {kind:cancelled?"DUTY CANCELLED":rejected?"DUTY REJECTED":completed?"DUTY COMPLETED":accepted?"DUTY ACCEPTED":type.replaceAll("_"," "),stamp:h.cancelledAt||h.acceptedAt||h.completedAt||h.rejectedAt||h.historyCreatedAt||h.createdAt||h.updatedAt||h.date,dutyId:h.dutyId||h.id||"-",pickup:h.pickup||h.pickupAddress||"",drop:h.drop||h.dropAddress||"",amount:Number(h.amount||h.dutyAmount||0),deduction,detail:[why,deduction?`Penalty / wallet deduction ₹${deduction}`:"",h.cancelledBy?`Cancelled by: ${h.cancelledBy}`:""].filter(Boolean).join(" · "),source:"DUTY"};
+ };
+ const dutyEvents=history.filter(belongs).map(toEvent);
+ const tripEvents=tripRecords.filter(belongs).map(toEvent);
+ const liveEvents=duties.filter(belongs).map(d=>({...toEvent({...d,type:"DUTY_"+String(d.status||"OPEN").toUpperCase(),createdAt:d.createdAt}),kind:"CURRENT "+String(d.status||"OPEN").toUpperCase(),stamp:d.updatedAt||d.createdAt||d.date,source:"LIVE"}));
+ const driverWalletRows=walletTransactions.filter(w=>ids.has(String(w.driverId||""))||norm(w.driverMobile)===mobile||norm(w.mobile)===mobile);
+ const penaltyAdds=driverWalletRows.filter(w=>String(w.reason||"").includes("PENALTY")&&w.reason!=="PENALTY_CANCEL" || w.reason==="DUTY_CANCEL_DEDUCTION");
  const penaltyCancels=driverWalletRows.filter(w=>w.reason==="PENALTY_CANCEL");
  const activePenalties=penaltyAdds.filter(w=>!penaltyCancels.some(c=>c.relatedPenaltyId===w.id));
- const walletEvents=driverWalletRows.map(w=>({kind:w.reason==="PENALTY_ADD"?"PENALTY ADDED":w.reason==="PENALTY_CANCEL"?"PENALTY CANCELLED":String(w.action).toUpperCase()==="ADD"?"WALLET AMOUNT ADDED":"WALLET AMOUNT DEDUCTED",stamp:w.createdAt,dutyId:w.dutyId||"-",pickup:"",drop:"",amount:Number(w.amount||0),deduction:0,detail:`Balance ₹${Number(w.balanceBefore||0)} → ₹${Number(w.balanceAfter||0)} · ${w.reason||"Admin action"}${w.note?" · "+w.note:""}`,source:"WALLET"}));
- const events=[...dutyEvents,...walletEvents].sort((a,b)=>reportMillis(b.stamp)-reportMillis(a.stamp));
- const cancels=dutyEvents.filter(e=>e.kind==="DUTY CANCELLED");const penalty=cancels.reduce((a,e)=>a+e.deduction,0);const added=walletEvents.filter(e=>e.kind==="WALLET AMOUNT ADDED").reduce((a,e)=>a+e.amount,0);const deducted=walletEvents.filter(e=>e.kind==="WALLET AMOUNT DEDUCTED").reduce((a,e)=>a+e.amount,0);
- $("app").innerHTML=`<h1>📊 Driver Full Activity Report</h1><div class="sub">Complete duty and wallet timeline</div><div class="card"><div class="field"><label>DRIVER MOBILE NUMBER</label><input id="driverReportMobile" type="tel" inputmode="numeric" maxlength="10" value="${esc(mobile)}"></div><div class="actions"><button class="btn primary" onclick="searchDriverReport()">🔎 SEARCH</button><button class="btn gray" onclick="showPage('drivers')">BACK TO DRIVERS</button></div></div><div class="card"><h2>👨‍✈️ ${esc(driver.name||driver.driverName||"Driver")}</h2><div class="muted">📱 ${esc(driver.mobile||driver.phone||mobile)} · 🚕 ${esc(driver.vehicleNumber||"-")} · ${esc(driver.vehicleModel||driver.vehicle||"-")}</div><div class="statgrid"><div class="stat"><b>${cancels.length}</b><span>CANCELLED DUTIES</span></div><div class="stat"><b>₹${penalty}</b><span>TOTAL PENALTY</span></div><div class="stat"><b>₹${added}</b><span>WALLET ADDED</span></div><div class="stat"><b>₹${deducted}</b><span>WALLET DEDUCTED</span></div></div><div class="notice">Current wallet balance: ₹${Number(driver.walletBalance??driver.wallet??0)}. Existing wallet transaction history is shown below.</div></div><div class="card"><h2>⚖️ PENALTY MANAGEMENT</h2><div class="grid"><div class="field"><label>PENALTY AMOUNT (₹)</label><input id="driverPenaltyAmount" type="number" min="1" placeholder="Amount"></div><div class="field"><label>REASON</label><input id="driverPenaltyReason" placeholder="Reason"></div></div><div class="actions"><button class="btn red" onclick="addDriverPenalty('${esc(driver.id)}')">ADD PENALTY</button></div><div class="sub">Active penalties</div>${activePenalties.map(p=>`<div class="duty"><b>₹${Number(p.amount||0)} — ${esc(p.note||"Penalty")}</b><div class="muted">Added: ${esc(reportDate(p.createdAt))}</div><button class="btn orange" onclick="cancelDriverPenalty('${esc(p.id)}')">CANCEL / WAIVE</button></div>`).join("")||'<div class="empty">No active penalties.</div>'}</div><div class="card"><h2>🕘 FULL HISTORY (${events.length})</h2>${events.length?events.map(e=>`<div class="duty"><div class="row"><b>${esc(e.kind)}</b><span class="badge">${e.source}</span></div><div class="muted">📅 ${esc(reportDate(e.stamp))} · 🆔 ${esc(e.dutyId)}</div>${e.pickup?`<div>📍 ${esc(cleanDutyAddress(e.pickup))}</div>`:""}${e.drop?`<div>🏁 ${esc(cleanDutyAddress(e.drop))}</div>`:""}${e.amount?`<div class="money">₹${e.amount}</div>`:""}${e.deduction?`<div class="notice">Penalty: ₹${e.deduction}</div>`:""}${e.detail?`<div class="muted">${esc(e.detail)}</div>`:""}</div>`).join(""):`<div class="empty">No saved activity records match this driver.</div>`}</div>`;
+ const walletEvents=driverWalletRows.map(w=>({kind:w.reason==="PENALTY_ADD"?"PENALTY ADDED":w.reason==="PENALTY_CANCEL"?"PENALTY CANCELLED":w.reason==="DUTY_CANCEL_DEDUCTION"?"DUTY CANCELLATION PENALTY":String(w.action).toUpperCase()==="ADD"?"WALLET AMOUNT ADDED":"WALLET AMOUNT DEDUCTED",stamp:w.createdAt||w.timestamp,dutyId:w.dutyId||"-",pickup:"",drop:"",amount:Number(w.amount||0),deduction:["DEDUCT","PENALTY_ADD","DUTY_CANCEL_DEDUCTION"].includes(String(w.action||"").toUpperCase())?Number(w.amount||0):0,detail:`${w.reason||"Wallet transaction"}${w.note?" · "+w.note:""}${w.balanceBefore!==undefined?` · Balance ₹${Number(w.balanceBefore)} → ₹${Number(w.balanceAfter)}`:""}`,source:"WALLET"}));
+ const events=[...dutyEvents,...tripEvents,...liveEvents,...walletEvents].sort((a,b)=>reportMillis(b.stamp)-reportMillis(a.stamp));
+ const cancels=events.filter(e=>e.kind==="DUTY CANCELLED");const totalPenalty=events.reduce((a,e)=>a+Number(e.deduction||0),0);
+ const accepted=events.filter(e=>e.kind==="DUTY ACCEPTED").length,completed=events.filter(e=>e.kind==="DUTY COMPLETED").length,rejected=events.filter(e=>e.kind==="DUTY REJECTED").length;
+ const added=walletEvents.filter(e=>e.kind==="WALLET AMOUNT ADDED").reduce((a,e)=>a+e.amount,0),deducted=walletEvents.filter(e=>e.deduction>0).reduce((a,e)=>a+e.deduction,0);
+ $("app").innerHTML=`<h1>📊 Driver Full Activity Report</h1><div class="sub">Driver duty, cancellation, penalty and wallet timeline</div><div class="card"><div class="field"><label>DRIVER MOBILE NUMBER</label><input id="driverReportMobile" type="tel" inputmode="numeric" maxlength="10" value="${esc(mobile)}"></div><div class="actions"><button class="btn primary" onclick="searchDriverReport()">🔎 SEARCH</button><button class="btn gray" onclick="showPage('drivers')">BACK TO DRIVERS</button></div></div><div class="card"><h2>👨‍✈️ ${esc(driver.name||driver.driverName||"Driver")}</h2><div class="muted">📱 ${esc(driver.mobile||driver.phone||mobile)} · 🚕 ${esc(driver.vehicleNumber||"-")} · ${esc(driver.vehicleModel||driver.vehicle||"-")}</div><div class="statgrid"><div class="stat"><b>${accepted}</b><span>ACCEPTED</span></div><div class="stat"><b>${completed}</b><span>COMPLETED</span></div><div class="stat"><b>${cancels.length}</b><span>CANCELLED</span></div><div class="stat"><b>${rejected}</b><span>REJECTED</span></div><div class="stat"><b>₹${totalPenalty}</b><span>TOTAL PENALTY</span></div><div class="stat"><b>₹${added}</b><span>WALLET ADDED</span></div><div class="stat"><b>₹${deducted}</b><span>WALLET DEDUCTED</span></div></div><div class="notice">Current wallet balance: ₹${Number(driver.walletBalance??driver.wallet??0)}.</div></div><div class="card"><h2>⚖️ PENALTY MANAGEMENT</h2><div class="grid"><div class="field"><label>PENALTY AMOUNT (₹)</label><input id="driverPenaltyAmount" type="number" min="1" placeholder="Amount"></div><div class="field"><label>REASON</label><input id="driverPenaltyReason" placeholder="Reason"></div></div><div class="actions"><button class="btn red" onclick="addDriverPenalty('${esc(driver.id)}')">ADD PENALTY</button></div><div class="sub">Active penalties</div>${activePenalties.map(p=>`<div class="duty"><b>₹${Number(p.amount||0)} — ${esc(p.note||p.reason||"Penalty")}</b><div class="muted">Added: ${esc(reportDate(p.createdAt))}</div><button class="btn orange" onclick="cancelDriverPenalty('${esc(p.id)}')">CANCEL / WAIVE</button></div>`).join("")||'<div class="empty">No active penalties.</div>'}</div><div class="card"><h2>🕘 FULL HISTORY (${events.length})</h2>${events.length?events.map(e=>`<div class="duty"><div class="row"><b>${esc(e.kind)}</b><span class="badge">${esc(e.source)}</span></div><div class="muted">📅 ${esc(reportDate(e.stamp))} · 🆔 ${esc(e.dutyId)}</div>${e.pickup?`<div>📍 ${esc(cleanDutyAddress(e.pickup))}</div>`:""}${e.drop?`<div>🏁 ${esc(cleanDutyAddress(e.drop))}</div>`:""}${e.amount?`<div class="money">₹${e.amount}</div>`:""}${e.deduction?`<div class="notice">Penalty / Deduction: ₹${e.deduction}</div>`:""}${e.detail?`<div class="muted">${esc(e.detail)}</div>`:""}</div>`).join(""):`<div class="empty">No saved activity records match this driver. Only events saved in Firestore can be displayed.</div>`}</div>`;
 }
 window.searchDriverReport=function(){driverReportQuery=$("driverReportMobile")?.value||"";if(driverReportQuery.replace(/\D/g,"").length!==10){alert("Enter a valid 10 digit mobile number.");return;}driverReportQuery=driverReportQuery.replace(/\D/g,"");renderDriverReport();};
 
@@ -1507,6 +1535,8 @@ function startListeners(){
     history=snap.docs.map(x=>({id:x.id,...x.data()}));
     render();
   },err=>console.error("History:",err));
+
+  onSnapshot(collection(db,"trips"),snap=>{tripRecords=snap.docs.map(x=>({id:x.id,...x.data()}));render();},err=>console.error("Trips:",err));
 
   onSnapshot(collection(db,"wallet_transactions"),snap=>{walletTransactions=snap.docs.map(x=>({id:x.id,...x.data()}));render();},err=>console.error("Wallet transactions:",err));
 }
