@@ -246,7 +246,7 @@ body{background:linear-gradient(145deg,#f4f7fb 0%,#eef2f7 55%,#f8f6f0 100%);colo
 </header>
 
 <div class="menuBar"><button class="menuBtn" onclick="toggleMenu()" aria-label="Open menu">☰</button><div class="menuTitle">TAXI CLUB OG <span>ADMIN</span></div><div id="menuConnection" class="menuDot">●</div></div>
-<div id="sideMenu" class="sideMenu"><div class="sideHead"><div><b>🚕 TAXI CLUB OG</b><small>ADMIN MENU</small></div><button onclick="toggleMenu()">✕</button></div><button onclick="showPage('dashboard');toggleMenu()">🏠 <span>DASHBOARD</span></button><button onclick="showPage('duty');toggleMenu()">🚕 <span>DUTY MANAGEMENT</span></button><button onclick="showPage('drivers');toggleMenu()">👨‍✈️ <span>DRIVER LIST</span></button><button onclick="filterDriverStatus('APPROVED');toggleMenu()">🟢 <span>ACTIVATED DRIVERS</span></button><button onclick="filterDriverStatus('PENDING');toggleMenu()">🟡 <span>PENDING DRIVERS</span></button><button onclick="showPage('open');toggleMenu()">🟢 <span>OPEN DUTIES</span></button><button onclick="showPage('accepted');toggleMenu()">✅ <span>ACCEPTED DUTIES</span></button><button onclick="showPage('all');toggleMenu()">📚 <span>ALL DUTIES</span></button><button onclick="showPage('history');toggleMenu()">📋 <span>FULL HISTORY</span></button></div>
+<div id="sideMenu" class="sideMenu"><div class="sideHead"><div><b>🚕 TAXI CLUB OG</b><small>ADMIN MENU</small></div><button onclick="toggleMenu()">✕</button></div><button onclick="showPage('dashboard');toggleMenu()">🏠 <span>DASHBOARD</span></button><button onclick="showPage('duty');toggleMenu()">🚕 <span>DUTY MANAGEMENT</span></button><button onclick="showPage('drivers');toggleMenu()">👨‍✈️ <span>DRIVER LIST</span></button><button onclick="filterDriverStatus('APPROVED');toggleMenu()">🟢 <span>ACTIVATED DRIVERS</span></button><button onclick="filterDriverStatus('PENDING');toggleMenu()">🟡 <span>PENDING DRIVERS</span></button><button onclick="showPage('open');toggleMenu()">🟢 <span>OPEN DUTIES</span></button><button onclick="showPage('accepted');toggleMenu()">✅ <span>ACCEPTED DUTIES</span></button><button onclick="showPage('all');toggleMenu()">📚 <span>ALL DUTIES</span></button><button onclick="showPage('history');toggleMenu()">📋 <span>FULL HISTORY</span></button><button onclick="adminLogout()" style="margin-top:14px;background:#fff0f1;color:#c62845;border:1px solid #ffd0d6;border-radius:12px;font-weight:900">🚪 <span>LOG OUT</span></button></div>
 <div id="menuBackdrop" class="menuBackdrop" onclick="toggleMenu()"></div>
 <nav class="desktopNav"><button id="nav-dashboard" onclick="showPage('dashboard')">🏠 DASHBOARD</button><button id="nav-duty" onclick="showPage('duty')">🚕 DUTY</button><button id="nav-drivers" onclick="showPage('drivers')">👨‍✈️ DRIVERS</button><button id="nav-open" onclick="showPage('open')">🟢 OPEN</button><button id="nav-accepted" onclick="showPage('accepted')">✅ ACCEPTED</button><button id="nav-all" onclick="showPage('all')">📚 ALL DUTIES</button><button id="nav-history" onclick="showPage('history')">📋 HISTORY</button></nav><div class="mobileBottomNav"><button id="mb-dashboard" onclick="showPage('dashboard')"><b>🏠</b>HOME</button><button id="mb-duty" onclick="showPage('duty')"><b>🚕</b>DUTY</button><button id="mb-all" onclick="showPage('all')"><b>📚</b>ALL DUTIES</button><button id="mb-history" onclick="showPage('history')"><b>📋</b>HISTORY</button></div>
 
@@ -282,6 +282,12 @@ window.adminLogin = function(){
     err.style.display="block";
     document.getElementById("loginPassword").value="";
   }
+};
+
+window.adminLogout = function(){
+  if(!confirm("Are you sure you want to log out?")) return;
+  try{ localStorage.removeItem(ADMIN_LOGIN_KEY); }catch(e){}
+  location.reload();
 };
 
 </script>
