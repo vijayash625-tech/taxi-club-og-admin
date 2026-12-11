@@ -258,7 +258,8 @@ window.operatorLogin=async function(){
   operatorUserUnsub=onSnapshot(doc(db,"panel_users",id),live=>{if(!live.exists()||live.data().active!==true){alert("Your access has been blocked by Admin.");operatorLogout();}},()=>operatorLogout());
   await addDoc(collection(db,"panel_activity"),{userId:id,action:"LOGIN",at:serverTimestamp()});
   $("operatorGate").style.display="none";$("loginGate").style.display="none";$("app").classList.remove("hidden");
-  renderOperatorPanel();
+  page='dashboard';
+  render();
  }catch(e){err.textContent="Login failed: "+e.message;err.style.display="block";}
 };
 async function simpleHash(value){const bytes=new TextEncoder().encode(String(value));const digest=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");}
@@ -2394,6 +2395,7 @@ window.createDutyFromOCR=async function(){
 </script>
 
 
+<script>
 /* ===== OPERATOR WORKSPACE: mirror Admin operational pages, hide privileged controls ===== */
 (function(){
   const operatorPages=[
@@ -2479,6 +2481,6 @@ window.createDutyFromOCR=async function(){
   };
   window.operatorRenderAccepted=opRenderAccepted;
 })();
-
+</script>
 </body>
 </html>
