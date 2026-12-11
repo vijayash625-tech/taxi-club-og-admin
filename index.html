@@ -933,27 +933,57 @@ function renderHistory(){
 
 window.setHistoryFilter=function(f){historyFilter=f;renderHistory();};
 
+function historyDriverFor(h){
+  const keys=[
+    h.acceptedByUid,h.acceptedDriverId,h.driverId,
+    h.rejectedByUid,h.rejectedDriverId,
+    h.cancelledByUid,h.cancelledDriverId,
+    h.completedByUid,h.driverMobile,h.mobile
+  ].filter(Boolean).map(String);
+  let found=drivers.find(d=>keys.some(k=>[
+    d.uid,d.phoneAuthUid,d.driverId,d.id,d.mobile,d.phone,d.driverMobile
+  ].filter(Boolean).map(String).includes(k)));
+  if(!found && h.driverName){
+    const target=String(h.driverName).trim().toLowerCase();
+    found=drivers.find(d=>[d.name,d.driverName,d.fullName].filter(Boolean).some(n=>String(n).trim().toLowerCase()===target));
+  }
+  return found||null;
+}
+
 function historyCard(h){
   const type=String(h.type||h.status||"").toUpperCase();
   const cls=type.includes("COMPLETE")?"completed":type.includes("CANCEL")?"cancelled":type.includes("REJECT")?"rejected":"pending";
-
+  const dr=historyDriverFor(h);
+  const driverName=h.driverName||h.acceptedBy||h.rejectedBy||dr?.name||dr?.driverName||dr?.fullName||"Driver details unavailable";
+  const driverMobile=h.driverMobile||h.mobile||dr?.mobile||dr?.phone||dr?.driverMobile||"-";
+  const vehicleNumber=h.vehicleNumber||h.driverVehicleNumber||dr?.vehicleNumber||dr?.vehicleNo||"-";
+  const vehicleModel=h.vehicleModel||h.driverVehicleModel||dr?.vehicleModel||dr?.vehicle||"-";
+  const driverId=h.driverId||h.acceptedDriverId||h.rejectedDriverId||h.cancelledDriverId||dr?.driverId||dr?.id||"-";
+  const actionBy=h.completedBy||h.cancelledBy||h.rejectedBy||h.acceptedBy||h.deletedBy||"";
   return `<div class="duty">
     <div class="row">
-      <b>${esc(h.driverName||h.acceptedBy||"Driver")}</b>
+      <b>${esc(driverName)}</b>
       <span class="badge ${cls}">${esc(type)}</span>
     </div>
-    <div class="route"><div>📍 ${esc(cleanDutyAddress(h.pickup)||"-")}</div><div>🏁 ${esc(cleanDutyAddress(h.drop)||"-")}</div></div>
-    <div class="muted">📱 ${esc(h.driverMobile||h.mobile||"-")}<br>
-    📅 ${esc(h.date||"-")} &nbsp; ⏰ ${esc(h.time||"-")}<br>
-    🚕 ${esc(h.vehicle||"-")} &nbsp; 📏 ${Number(h.km||0)} KM</div>
+    <div class="notice">
+      <b>👨‍✈️ DRIVER DETAILS</b><br>
+      Name: ${esc(driverName)}<br>
+      📱 Mobile: ${esc(driverMobile)}<br>
+      🚘 Vehicle Number: ${esc(vehicleNumber)}<br>
+      🚗 Vehicle Model: ${esc(vehicleModel)}<br>
+      🆔 Driver ID: ${esc(driverId)}
+    </div>
+    <div class="route"><div>📍 PICKUP: ${esc(cleanDutyAddress(h.pickup)||"-")}</div><div>🏁 DROP: ${esc(cleanDutyAddress(h.drop)||"-")}</div></div>
+    <div class="muted">📅 ${esc(h.date||"-")} &nbsp; ⏰ ${esc(h.time||"-")}<br>🚕 Duty Type: ${esc(h.vehicle||"-")} &nbsp; 📏 ${Number(h.km||0)} KM</div>
     <div class="money">₹${Number(h.amount||0)}</div>
-    ${h.acceptedBy?`<div class="muted">👤 Accepted by: <b>${esc(h.acceptedBy)}</b></div>`:""}
+    ${actionBy?`<div class="muted">🛠 Updated by: <b>${esc(actionBy)}</b></div>`:""}
+    ${h.acceptedBy?`<div class="muted">✅ Accepted by: <b>${esc(h.acceptedBy)}</b></div>`:""}
     ${h.rejectedBy?`<div class="muted">❌ Rejected by: <b>${esc(h.rejectedBy)}</b></div>`:""}
     ${h.cancelledBy?`<div class="muted">✕ Cancelled by: <b>${esc(h.cancelledBy)}</b></div>`:""}
     ${h.completedBy?`<div class="muted">✓ Completed by: <b>${esc(h.completedBy)}</b></div>`:""}
     ${h.deletedBy?`<div class="muted">🗑 Deleted by: <b>${esc(h.deletedBy)}</b></div>`:""}
     ${h.cancellationDeduction||h.walletDeduction?`<div class="notice">Wallet deduction: ₹${Number(h.cancellationDeduction||h.walletDeduction)}</div>`:""}
-    <div class="muted">${formatStamp(h.historyCreatedAt||h.createdAt||h.completedAt||h.cancelledAt||h.rejectedAt||h.acceptedAt)}</div>
+    <div class="muted">🕒 ${formatStamp(h.historyCreatedAt||h.createdAt||h.completedAt||h.cancelledAt||h.rejectedAt||h.acceptedAt)}</div>
   </div>`;
 }
 
@@ -1353,14 +1383,20 @@ function historySafe(d){
     date:d.date||"",
     time:d.time||"",
     vehicle:d.vehicle||"",
+    vehicleNumber:d.vehicleNumber||d.driverVehicleNumber||"",
+    vehicleModel:d.vehicleModel||d.driverVehicleModel||"",
     km:Number(d.km||0),
     amount:Number(d.amount||0),
     specialService:d.specialService||d.note||"",
-    driverId:d.driverId||d.acceptedDriverId||"",
+    driverId:d.driverId||d.acceptedDriverId||d.rejectedDriverId||d.cancelledDriverId||"",
     acceptedDriverId:d.acceptedDriverId||"",
     acceptedByUid:d.acceptedByUid||"",
-    driverName:d.driverName||d.acceptedBy||"",
-    driverMobile:d.driverMobile||"",
+    rejectedByUid:d.rejectedByUid||"",
+    rejectedDriverId:d.rejectedDriverId||"",
+    cancelledByUid:d.cancelledByUid||"",
+    cancelledDriverId:d.cancelledDriverId||"",
+    driverName:d.driverName||d.acceptedBy||d.rejectedBy||"",
+    driverMobile:d.driverMobile||d.mobile||"",
     acceptedBy:d.acceptedBy||"",
     rejectedBy:d.rejectedBy||"",
     rejectedByUid:d.rejectedByUid||"",
