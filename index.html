@@ -2431,6 +2431,7 @@ window.createDutyFromOCR=async function(){
     }
     window.__adminBackInstalled=true;
     const stack=[];
+    let currentPage="dashboard";
     let goingBack=false;
     let btn=document.getElementById("adminUniversalBack");
     if(!btn){
@@ -2448,17 +2449,16 @@ window.createDutyFromOCR=async function(){
       document.body.appendChild(btn);
     }
     function sync(){
-      const current=window.page || "dashboard";
-      btn.style.display=current==="dashboard"?"none":"flex";
+      btn.style.display=currentPage==="dashboard"?"none":"flex";
     }
     const original=window.showPage;
     window.showPage=function(p){
-      const current=window.page || "dashboard";
-      if(!goingBack && current!==p && current!=="dashboard"){
-        stack.push(current);
+      if(!goingBack && currentPage!==p && currentPage!=="dashboard"){
+        stack.push(currentPage);
         if(stack.length>40)stack.shift();
       }
       const result=original.apply(this,arguments);
+      currentPage=p;
       sync();
       return result;
     };
