@@ -1497,16 +1497,7 @@ function renderOperatorPanel(){
   .sort((a,b)=>stampMillis(b.createdAt)-stampMillis(a.createdAt));
  const tabs=["ALL","OPEN","ACCEPTED","ON TRIP","COMPLETED","REJECTED","CANCELLED"];
  $("app").innerHTML=`<div class="operatorHeader"><div><h1>🚕 DUTY OPERATOR</h1><div class="sub">Welcome ${esc(operatorUser?.id||"Operator")} · Create duties and monitor driver updates.</div></div><button class="btn gray" onclick="operatorLogout()">LOG OUT</button></div>
- <div class="card"><h2>➕ Create Duty</h2><div class="grid">
- <div class="field"><label>CUSTOMER NAME</label><input id="opCustomer" placeholder="Customer name"></div>
- <div class="field"><label>CUSTOMER MOBILE</label><input id="opMobile" inputmode="numeric" placeholder="Mobile number"></div>
- <div class="field"><label>PICKUP</label><input id="opPickup" placeholder="Pickup address"></div>
- <div class="field"><label>DROP</label><input id="opDrop" placeholder="Drop address"></div>
- <div class="field"><label>DATE</label><input id="opDate" type="date"></div>
- <div class="field"><label>TIME</label><input id="opTime" type="time"></div>
- <div class="field"><label>VEHICLE</label><input id="opVehicle" placeholder="Vehicle type"></div>
- <div class="field"><label>DUTY RATE (₹)</label><input id="opAmount" type="number" min="0" placeholder="Rate"></div>
- </div><button class="btn primary" style="margin-top:14px;width:100%" onclick="operatorCreateDuty()">CREATE DUTY</button></div>
+ <div class="card"><h2>📷 Create Duty — OCR Required</h2><p class="sub">Operator must upload the booking screenshot and read it with OCR. Manual duty entry is disabled.</p><button class="btn primary" style="width:100%;margin-top:12px" onclick="openDutyOCR()">📷 UPLOAD SCREENSHOT & CREATE DUTY</button></div>
  <div class="card"><h2>📋 Duty Updates & Driver Details</h2><div class="operatorTabs">${tabs.map(t=>`<button class="${operatorFilter===t?"active":""}" onclick="operatorSetFilter('${t}')">${t} <b>${counts[t]||0}</b></button>`).join("")}</div>
  ${list.map(d=>{const driver=driverForDuty(d);const group=operatorDutyGroup(d);const name=driver?.name||driver?.driverName||driver?.fullName||d.driverName||d.acceptedBy||d.rejectedBy||"Not assigned yet";const mobile=driver?.mobile||driver?.phone||driver?.driverMobile||d.driverMobile||"Not available";const vehicle=driver?.vehicleNumber||driver?.vehicleNo||driver?.vehicleModel||driver?.vehicle||d.driverVehicle||"Not available";return `<div class="duty operatorDuty"><div class="row"><b>${esc(group)} · ${esc(d.id)}</b><span class="badge ${group==="OPEN"?"open":group==="ACCEPTED"||group==="ON TRIP"?"accepted":group==="COMPLETED"?"completed":"cancelled"}">${esc(group)}</span></div><div class="route"><div>📍 ${esc(d.pickup||"")}</div><div>🏁 ${esc(d.drop||"")}</div></div><div class="muted">👤 Customer: ${esc(d.customerName||"Not provided")} · ${esc(d.customerMobile||"")}</div><div class="muted">📅 ${esc(d.date||d.dutyDate||"")} · ⏰ ${esc(d.time||d.dutyTime||"")} · 🚘 ${esc(d.vehicle||"")}</div><div class="operatorDriver"><b>👨‍✈️ Driver Details</b><div>Name: ${esc(name)}</div><div>Mobile: ${esc(mobile)}</div><div>Vehicle: ${esc(vehicle)}</div><div class="muted">Accepted: ${esc(d.acceptedAt?reportDate(d.acceptedAt):"—")} · Trip: ${esc(d.tripStatus||group)}</div></div><div class="money">₹${Number(d.amount||d.rate||0).toLocaleString("en-IN")}</div></div>`}).join("")||'<div class="empty">No duties in this section.</div>'}</div>
  <div class="notice">Operator access is limited. Driver approval, wallet, penalties and operator account controls remain Admin-only.</div>`;
@@ -1821,6 +1812,9 @@ Upload a duty screenshot. OCR reads the useful duty details; check them and crea
 document.body.appendChild(ov);
 
 window.openDutyOCR=function(){
+  operatorOCRScanned=false;
+  $('ocrFile').value='';
+  $('ocrPreview').style.display='none';
   $('ocrSpecificationSection').style.display='none';
   $('ocrProgress').textContent='';
   ov.style.display='flex';
@@ -1987,6 +1981,7 @@ function parseOCRText(t){
   return {date,time,km,amount,vehicle,dutyType,hours,pickup:cleanOCR(pickup),drop:cleanOCR(drop),special:cleanOCR(special)};
 }
 
+let operatorOCRScanned=false;
 window.runDutyOCR=async function(){
   const f=$('ocrFile').files?.[0];
 
@@ -1996,6 +1991,7 @@ window.runDutyOCR=async function(){
   }
 
   const p=$('ocrProgress');
+  operatorOCRScanned=false;
   p.textContent='Reading screenshot...';
 
   try{
@@ -2040,6 +2036,7 @@ window.runDutyOCR=async function(){
 
 
     $('ocrSpecificationSection').style.display='grid';
+    operatorOCRScanned=true;
     p.textContent='OCR complete. Check/edit the fields and Duty Specifications, then CREATE DUTY.';
 
   }catch(e){
@@ -2051,6 +2048,7 @@ window.runDutyOCR=async function(){
 
 window.createDutyFromOCR=async function(){
   try{
+    if(operatorMode && !operatorOCRScanned){alert('Operator duty create panna first screenshot upload panni READ SCREENSHOT OCR complete pannunga.');return;}
     const pickup=cleanDutyAddress($('ocrPickup').value);
     const drop=cleanDutyAddress($('ocrDrop').value);
     const date=normalizeDate($('ocrDate').value.trim());
@@ -2084,49 +2082,26 @@ window.createDutyFromOCR=async function(){
 
 
 
-    await addDoc(collection(db,'duties'),{
+    const dutyData={
       dutyType,
       rentalHours:dutyType==='LOCAL RENTAL'?rentalHours:0,
-      pickup,
-      drop,
-      date,
-      time,
-      vehicle,
-      km,
-      amount,
-      perKmRate,
-      driverBata,
-      toll,
-      parking,
-      permit,
-      tollMode,
-      parkingMode,
-      permitMode,
-      commission,
-      advanceAmount,
-      specialService,
-      note:specialService,
-      status:'OPEN',
-      acceptedBy:'',
-      acceptedDriverId:'',
-      acceptedByUid:'',
-      driverId:'',
-      driverName:'',
-      driverMobile:'',
-      rejectedBy:'',
-      rejectedByUid:'',
-      rejectedDriverId:'',
-      cancelledBy:'',
-      cancelledByUid:'',
-      cancelledDriverId:'',
-      cancellationDeduction:0,
-      createdAt:serverTimestamp(),
-      updatedAt:serverTimestamp()
-    });
-
+      pickup,drop,date,time,vehicle,km,amount,perKmRate,driverBata,toll,parking,permit,tollMode,parkingMode,permitMode,commission,advanceAmount,specialService,note:specialService,
+      status:'OPEN',acceptedBy:'',acceptedDriverId:'',acceptedByUid:'',driverId:'',driverName:'',driverMobile:'',
+      rejectedBy:'',rejectedByUid:'',rejectedDriverId:'',cancelledBy:'',cancelledByUid:'',cancelledDriverId:'',
+      cancellationDeduction:0,createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+    };
+    if(operatorMode && operatorUser){
+      dutyData.createdByOperator=operatorUser.id;
+      dutyData.createdBy=operatorUser.id;
+    }
+    const createdRef=await addDoc(collection(db,'duties'),dutyData);
+    if(operatorMode && operatorUser){
+      await addDoc(collection(db,'panel_activity'),{userId:operatorUser.id,action:'DUTY_CREATED',dutyId:createdRef.id,at:serverTimestamp(),source:'OCR'});
+    }
     alert('Duty created successfully from OCR.');
     closeDutyOCR();
-    showPage('open');
+    if(operatorMode){operatorFilter='ALL';renderOperatorPanel();}
+    else{showPage('open');}
 
   }catch(e){
     console.error(e);
