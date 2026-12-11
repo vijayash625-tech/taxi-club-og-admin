@@ -133,6 +133,11 @@ body.operatorMode main#app{display:block!important;max-width:980px;padding-top:2
 .operatorDriver b{display:block;color:#263b65;margin-bottom:3px}
 .operatorDuty .money{margin-top:8px}
 @media(max-width:650px){.operatorHeader{display:block}.operatorHeader .btn{width:100%;margin-bottom:10px}.operatorTabs button{padding:9px 11px}}
+
+body.operatorMode .operatorNav{display:flex;gap:8px;overflow-x:auto;padding:10px 0 14px;position:sticky;top:0;background:#f5f8ff;z-index:30}
+body.operatorMode .operatorNav button{white-space:nowrap;border:1px solid #dbe3f2;border-radius:13px;padding:11px 13px;background:#fff;color:#273b61;font-weight:900;font-size:12px}
+body.operatorMode .operatorNav button.active{background:linear-gradient(135deg,#3456d8,#a43bd0);color:#fff}
+body.operatorMode .operatorDriver{line-height:1.8}
 </style>
 </head>
 <body>
@@ -2387,6 +2392,93 @@ window.createDutyFromOCR=async function(){
   };
 })();
 </script>
+
+
+/* ===== OPERATOR WORKSPACE: mirror Admin operational pages, hide privileged controls ===== */
+(function(){
+  const operatorPages=[
+    ["dashboard","🏠 HOME"],["duty","📷 OCR NEW DUTY"],["open","🟢 OPEN"],["accepted","✅ ACCEPTED"],
+    ["ontrip","🚕 ON TRIP"],["assignment","📋 ALL DUTIES"],["rejected","❌ REJECTED"],
+    ["history","📚 HISTORY"],["driverActivity","📊 DRIVER ACTIVITY"],["drivers","👨‍✈️ DRIVER LIST"]
+  ];
+  function operatorNav(){
+    return '<div class="operatorNav">'+operatorPages.map(([p,label])=>'<button class="'+(page===p?'active':'')+'" onclick="showPage(\''+p+'\')">'+label+'</button>').join('')+'</div>';
+  }
+  function opDriver(d){
+    const dr=driverForDuty(d)||{};
+    return {
+      name:d.driverName||d.acceptedBy||dr.name||dr.driverName||"Not available",
+      mobile:d.driverMobile||dr.mobile||dr.phone||"-",
+      vehicleNo:d.vehicleNumber||dr.vehicleNumber||dr.vehicleNo||"-",
+      model:d.vehicleModel||dr.vehicleModel||d.vehicle||"-",
+      id:d.acceptedDriverId||d.driverId||dr.driverId||dr.id||"-",
+      uid:d.acceptedByUid||dr.uid||"-"
+    };
+  }
+  function opDutyCard(d,kind){
+    const s=statusOf(d),dr=opDriver(d),started=isTripStarted(d);
+    const accepted=s==="ACCEPTED"||started||!!(d.acceptedByUid||d.acceptedDriverId||d.driverId);
+    return '<div class="duty allDutyCard">'+
+      '<div class="row"><b>🚕 DUTY · '+esc(d.id)+'</b><span class="badge '+(s==="OPEN"?"open":"accepted")+'">'+esc(started?"ON TRIP":s)+'</span></div>'+
+      '<div class="route"><div>📍 '+esc(cleanDutyAddress(d.pickup)||"-")+'</div><div>🏁 '+esc(cleanDutyAddress(d.drop)||"-")+'</div></div>'+
+      '<div class="muted">📅 '+esc(d.date||d.dutyDate||"-")+' · ⏰ '+esc(d.time||d.dutyTime||"-")+'<br>🚘 '+esc(d.vehicle||d.vehicleModel||"-")+' · 📏 '+Number(d.km||0)+' KM<br>💰 ₹'+Number(d.amount||0)+'</div>'+
+      dutyCostDetails(d)+
+      (accepted?'<div class="operatorDriver"><b>👨‍✈️ ACCEPTED DRIVER</b><div>Name: '+esc(dr.name)+'</div><div>Mobile: '+esc(dr.mobile)+'</div><div>Vehicle: '+esc(dr.vehicleNo)+' · '+esc(dr.model)+'</div><div>Driver ID: '+esc(dr.id)+'</div><div>UID: '+esc(dr.uid)+'</div><div>Accepted: '+esc(d.acceptedAt?formatStamp(d.acceptedAt):"-")+'</div>'+(started?'<div>🔐 Customer OTP: <b>'+esc(d.customerOtp||"Not saved")+'</b></div><div>Trip started: '+esc(formatStamp(d.tripStartedAt||d.startedAt||d.otpVerifiedAt))+'</div>':'')+'</div>':'<div class="notice">🟢 Waiting for driver acceptance</div>')+
+      ((d.specialService||d.note)?'<div class="notice">⭐ '+esc(d.specialService||d.note)+'</div>':'')+
+      (kind==="OPEN"?'<div class="actions"><button class="btn primary" onclick="editDuty(\''+esc(d.id)+'\')">✏️ EDIT</button><button class="btn orange" onclick="cancelDuty(\''+esc(d.id)+'\')">✕ CANCEL</button></div>':'')+
+      (kind==="ACCEPTED"?'<div class="actions"><button class="btn green" onclick="completeDuty(\''+esc(d.id)+'\')">✓ COMPLETE</button></div>':'')+
+      '</div>';
+  }
+  function opRenderAccepted(){
+    const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED"&&!isTripStarted(d));
+    const trip=duties.filter(isTripStarted);
+    $("app").innerHTML='<h1>✅ Accepted Duties</h1><div class="sub">Each accepted duty with driver details and OTP/trip information.</div><div class="statgrid"><div class="stat"><b>'+accepted.length+'</b><span>ACCEPTED / WAITING</span></div><button class="stat clickable" onclick="showPage(\'ontrip\')"><b>'+trip.length+'</b><span>ON TRIP</span></button></div><div class="card"><h2>ACCEPTED LIST ('+accepted.length+')</h2>'+(accepted.length?accepted.map(d=>opDutyCard(d,"ACCEPTED")).join(""):'<div class="empty">No accepted duties.</div>')+'</div>';
+  }
+  function opRenderOpen(){
+    const list=duties.filter(d=>statusOf(d)==="OPEN").sort((a,b)=>dutySortKey(a)-dutySortKey(b));
+    $("app").innerHTML='<h1>🟢 Open Duties</h1><div class="card"><h2>OPEN DUTIES ('+list.length+')</h2>'+(list.length?list.map(d=>opDutyCard(d,"OPEN")).join(""):'<div class="empty">No open duties.</div>')+'</div>';
+  }
+  function opRenderAll(){
+    const list=[...duties].sort((a,b)=>stampMillis(b.createdAt)-stampMillis(a.createdAt));
+    $("app").innerHTML='<h1>📋 All Duties / Assignment</h1><div class="sub">All active duty records and driver assignment details.</div><div class="card"><h2>ALL DUTIES ('+list.length+')</h2>'+(list.length?list.map(d=>opDutyCard(d,statusOf(d)==="OPEN"?"OPEN":"OTHER")).join(""):'<div class="empty">No duties.</div>')+'</div>';
+  }
+  function opRenderDrivers(){
+    const rows=drivers.filter(d=>driverStatus(d)!=="BLOCKED");
+    $("app").innerHTML='<h1>👨‍✈️ Driver List</h1><div class="sub">View-only driver information. Approval, block and registration controls are Admin-only.</div><div class="card"><h2>REGISTERED DRIVERS ('+rows.length+')</h2>'+rows.map(d=>'<div class="duty"><b>'+esc(d.name||d.driverName||"Driver")+'</b><div class="muted">📱 '+esc(d.mobile||d.phone||"-")+' · 🚘 '+esc(d.vehicleNumber||d.vehicleNo||"-")+' · '+esc(d.vehicleModel||d.vehicle||"-")+'</div></div>').join('')+'</div>';
+  }
+  function opRenderDashboard(){
+    const open=duties.filter(d=>statusOf(d)==="OPEN").length;
+    const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED"&&!isTripStarted(d)).length;
+    const trip=duties.filter(isTripStarted).length;
+    $("app").innerHTML='<div class="dashboardHero"><h2>🚕 TAXI CLUB OG · OPERATOR</h2><p>Duty operations and live driver updates</p></div><div class="statgrid"><button class="stat clickable" onclick="showPage(\'open\')"><b>'+open+'</b><span>OPEN DUTIES</span></button><button class="stat clickable" onclick="showPage(\'accepted\')"><b>'+accepted+'</b><span>ACCEPTED</span></button><button class="stat clickable" onclick="showPage(\'ontrip\')"><b>'+trip+'</b><span>ON TRIP</span></button><button class="stat clickable" onclick="showPage(\'history\')"><b>'+history.length+'</b><span>HISTORY</span></button></div><div class="card"><h2>QUICK MENU</h2>'+operatorNav()+'</div>';
+  }
+  const oldRender=window.render;
+  window.render=function(){
+    if(!operatorMode)return oldRender();
+    document.body.classList.add("operatorMode");
+    if(page==="dashboard")opRenderDashboard();
+    else if(page==="duty")$("app").innerHTML='<h1>📷 New Duty</h1><div class="card"><p class="sub">Booking screenshot OCR is compulsory for operators.</p><button class="btn primary" style="width:100%" onclick="openDutyOCR()">UPLOAD SCREENSHOT & CREATE DUTY</button></div>';
+    else if(page==="open")opRenderOpen();
+    else if(page==="accepted")opRenderAccepted();
+    else if(page==="ontrip")window.renderOnTrip();
+    else if(page==="assignment"||page==="all")opRenderAll();
+    else if(page==="rejected")window.renderRejected();
+    else if(page==="history")window.renderHistory();
+    else if(page==="driverActivity")window.renderDriverActivity();
+    else if(page==="drivers")opRenderDrivers();
+    else opRenderDashboard();
+    $("app").insertAdjacentHTML("afterbegin",operatorNav());
+    $("app").insertAdjacentHTML("beforeend",'<div class="notice">Operator account controls, driver approval/blocking, wallet and finance management are not available in this login.</div><button class="btn gray" style="width:100%;margin:14px 0" onclick="operatorLogout()">LOG OUT</button>');
+  };
+  const oldShow=window.showPage;
+  window.showPage=function(p){
+    if(operatorMode&&!operatorPages.some(x=>x[0]===p))return;
+    page=p;
+    if(operatorMode){render();window.scrollTo({top:0,behavior:"smooth"});}
+    else oldShow(p);
+  };
+  window.operatorRenderAccepted=opRenderAccepted;
+})();
 
 </body>
 </html>
