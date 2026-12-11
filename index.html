@@ -2387,33 +2387,36 @@ window.createDutyFromOCR=async function(){
 </script>
 
 
-<button id="adminUniversalBack" type="button" style="display:none">← BACK</button>
+<style>
+#adminUniversalBack{position:fixed!important;top:190px!important;right:14px!important;left:auto!important;bottom:auto!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:999px!important;padding:12px 18px!important;background:linear-gradient(135deg,#334ed6,#7651e8)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;box-shadow:0 8px 24px #26345b55!important;cursor:pointer!important}
+</style>
+<button id="adminUniversalBack" type="button">← BACK</button>
 <script>
 (function(){
-  var stack=[], current="dashboard", backClick=false;
+  var stack=[];
+  var current=window.page||"dashboard";
   var btn=document.getElementById("adminUniversalBack");
-  function sync(){btn.style.display=current==="dashboard"?"none":"flex";}
+  var goingBack=false;
+  var original=window.showPage;
+  if(typeof original==="function"){
+    window.showPage=function(target){
+      if(!goingBack && target!==current){
+        stack.push(current);
+        if(stack.length>50)stack.shift();
+      }
+      var result=original.apply(this,arguments);
+      current=target;
+      return result;
+    };
+  }
   btn.addEventListener("click",function(){
     var target=stack.length?stack.pop():"dashboard";
-    backClick=true;
-    if(typeof window.showPage==="function") window.showPage(target);
+    goingBack=true;
+    if(typeof window.showPage==="function")window.showPage(target);
+    else if(typeof showPage==="function")showPage(target);
     current=target;
-    backClick=false;
-    sync();
+    goingBack=false;
   });
-  document.addEventListener("click",function(e){
-    if(e.target===btn || btn.contains(e.target)) return;
-    var node=e.target.closest && e.target.closest("[onclick]");
-    if(!node)return;
-    var attr=node.getAttribute("onclick")||"";
-    var match=attr.match(/showPage\(['"]([^'"]+)['"]\)/);
-    var next=match?match[1]:(/filterDriverStatus/.test(attr)?"drivers":null);
-    if(!next || next===current)return;
-    if(!backClick && current!=="dashboard")stack.push(current);
-    current=next;
-    sync();
-  },true);
-  sync();
 })();
 </script>
 
