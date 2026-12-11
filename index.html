@@ -1016,6 +1016,7 @@ async function approveDriver(id){
       registrationFee:400,
       updatedAt:serverTimestamp()
     });
+    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_APPROVED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
     alert("Driver APPROVED.");
   }catch(e){console.error(e);alert("Approve failed: "+e.message);}
 }
@@ -1029,6 +1030,7 @@ async function rejectDriver(id){
       approved:false,
       updatedAt:serverTimestamp()
     });
+    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_REJECTED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
     alert("Driver REJECTED.");
   }catch(e){console.error(e);alert("Reject failed: "+e.message);}
 }
@@ -1043,6 +1045,7 @@ async function blockDriver(id){
       blocked:true,
       updatedAt:serverTimestamp()
     });
+    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_BLOCKED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
     alert("Driver BLOCKED. Driver App will not allow this driver.");
   }catch(e){console.error(e);alert("BLOCK failed: "+e.message);}
 }
@@ -1055,6 +1058,7 @@ async function unblockDriver(id){
       blocked:false,
       updatedAt:serverTimestamp()
     });
+    await addDoc(collection(db,"panel_activity"),{action:"DRIVER_UNBLOCKED",driverId:id,actor:"ADMIN",at:serverTimestamp()});
     alert("Driver UNBLOCKED.");
   }catch(e){console.error(e);alert("Unblock failed: "+e.message);}
 }
@@ -1189,6 +1193,7 @@ async function deleteDuty(id){
     });
 
     await deleteDoc(doc(db,"duties",id));
+    await addDoc(collection(db,"panel_activity"),{action:"DUTY_COMPLETED_BY_ADMIN",dutyId:id,driverName:d.driverName||d.acceptedBy||"",driverMobile:d.driverMobile||"",actor:"ADMIN",at:serverTimestamp()});
     duties=duties.filter(x=>x.id!==id);
     render();
 
@@ -1314,6 +1319,7 @@ async function completeDuty(id){
         ...base,
         status:"COMPLETED",
         type:"TRIP_COMPLETED",
+        completedBy:"ADMIN",
         completedAt:serverTimestamp(),
         createdAt:serverTimestamp()
       });
@@ -1322,6 +1328,7 @@ async function completeDuty(id){
         ...base,
         status:"COMPLETED",
         type:"DUTY_COMPLETED",
+        completedBy:"ADMIN",
         createdAt:serverTimestamp()
       });
 
