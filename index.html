@@ -2398,6 +2398,7 @@ window.createDutyFromOCR=async function(){
 <script>
 /* ===== OPERATOR WORKSPACE: mirror Admin operational pages, hide privileged controls ===== */
 (function(){
+  function opIsTripStarted(d){const s=String((d&&d.status)||'').toUpperCase().replace(/[\\s-]+/g,'_');const t=String((d&&d.tripStatus)||'').toUpperCase();return t==='STARTED'||['STARTED','ON_TRIP','ONTRIP','TRIP_STARTED','IN_PROGRESS'].includes(s);}
   const operatorPages=[
     ["dashboard","🏠 HOME"],["duty","📷 OCR NEW DUTY"],["open","🟢 OPEN"],["accepted","✅ ACCEPTED"],
     ["ontrip","🚕 ON TRIP"],["assignment","📋 ALL DUTIES"],["rejected","❌ REJECTED"],
@@ -2418,7 +2419,7 @@ window.createDutyFromOCR=async function(){
     };
   }
   function opDutyCard(d,kind){
-    const s=statusOf(d),dr=opDriver(d),started=isTripStarted(d);
+    const s=statusOf(d),dr=opDriver(d),started=opIsTripStarted(d);
     const accepted=s==="ACCEPTED"||started||!!(d.acceptedByUid||d.acceptedDriverId||d.driverId);
     return '<div class="duty allDutyCard">'+
       '<div class="row"><b>🚕 DUTY · '+esc(d.id)+'</b><span class="badge '+(s==="OPEN"?"open":"accepted")+'">'+esc(started?"ON TRIP":s)+'</span></div>'+
@@ -2432,7 +2433,7 @@ window.createDutyFromOCR=async function(){
       '</div>';
   }
   function opRenderAccepted(){
-    const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED"&&!isTripStarted(d));
+    const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED"&&!opIsTripStarted(d));
     const trip=duties.filter(isTripStarted);
     $("app").innerHTML='<h1>✅ Accepted Duties</h1><div class="sub">Each accepted duty with driver details and OTP/trip information.</div><div class="statgrid"><div class="stat"><b>'+accepted.length+'</b><span>ACCEPTED / WAITING</span></div><button class="stat clickable" onclick="showPage(\'ontrip\')"><b>'+trip.length+'</b><span>ON TRIP</span></button></div><div class="card"><h2>ACCEPTED LIST ('+accepted.length+')</h2>'+(accepted.length?accepted.map(d=>opDutyCard(d,"ACCEPTED")).join(""):'<div class="empty">No accepted duties.</div>')+'</div>';
   }
@@ -2450,7 +2451,7 @@ window.createDutyFromOCR=async function(){
   }
   function opRenderDashboard(){
     const open=duties.filter(d=>statusOf(d)==="OPEN").length;
-    const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED"&&!isTripStarted(d)).length;
+    const accepted=duties.filter(d=>statusOf(d)==="ACCEPTED"&&!opIsTripStarted(d)).length;
     const trip=duties.filter(isTripStarted).length;
     $("app").innerHTML='<div class="dashboardHero"><h2>🚕 TAXI CLUB OG · OPERATOR</h2><p>Duty operations and live driver updates</p></div><div class="statgrid"><button class="stat clickable" onclick="showPage(\'open\')"><b>'+open+'</b><span>OPEN DUTIES</span></button><button class="stat clickable" onclick="showPage(\'accepted\')"><b>'+accepted+'</b><span>ACCEPTED</span></button><button class="stat clickable" onclick="showPage(\'ontrip\')"><b>'+trip+'</b><span>ON TRIP</span></button><button class="stat clickable" onclick="showPage(\'history\')"><b>'+history.length+'</b><span>HISTORY</span></button></div><div class="card"><h2>QUICK MENU</h2>'+operatorNav()+'</div>';
   }
