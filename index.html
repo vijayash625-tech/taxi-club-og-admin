@@ -2420,5 +2420,55 @@ window.createDutyFromOCR=async function(){
 })();
 </script>
 
+
+// Universal Admin Back button: attach after the Firebase module has initialized.
+(function(){
+  function installAdminBack(){
+    if(window.__adminBackInstalled)return;
+    if(typeof window.showPage!=="function"){
+      setTimeout(installAdminBack,150);
+      return;
+    }
+    window.__adminBackInstalled=true;
+    const stack=[];
+    let goingBack=false;
+    let btn=document.getElementById("adminUniversalBack");
+    if(!btn){
+      btn=document.createElement("button");
+      btn.id="adminUniversalBack";
+      btn.type="button";
+      btn.textContent="← BACK";
+      btn.style.cssText="position:fixed!important;left:14px!important;bottom:96px!important;z-index:2147483647!important;display:none;align-items:center;justify-content:center;border:0;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px #26345b55;cursor:pointer";
+      btn.addEventListener("click",function(){
+        const previous=stack.length?stack.pop():"dashboard";
+        goingBack=true;
+        window.showPage(previous);
+        goingBack=false;
+      });
+      document.body.appendChild(btn);
+    }
+    function sync(){
+      const current=window.page || "dashboard";
+      btn.style.display=current==="dashboard"?"none":"flex";
+    }
+    const original=window.showPage;
+    window.showPage=function(p){
+      const current=window.page || "dashboard";
+      if(!goingBack && current!==p && current!=="dashboard"){
+        stack.push(current);
+        if(stack.length>40)stack.shift();
+      }
+      const result=original.apply(this,arguments);
+      sync();
+      return result;
+    };
+    sync();
+    const observer=new MutationObserver(sync);
+    observer.observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installAdminBack,{once:true});
+  else installAdminBack();
+})();
+
 </body>
 </html>
