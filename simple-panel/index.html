@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TAXI CLUB OG - Duty Panel</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#182230;background:#f3f5f8}*{box-sizing:border-box}body{margin:0}.top{background:#14243a;color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.top h1{font-size:20px;margin:0}.top small{color:#cbd5e1}.wrap{max-width:1100px;margin:auto;padding:16px}.nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.btn,button{border:0;border-radius:9px;padding:11px 14px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer}.btn.secondary,button.secondary{background:#e2e8f0;color:#1e293b}.btn.danger,button.danger{background:#b91c1c;color:white}.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #0f172a0a}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.stat{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px}.stat b{font-size:26px;display:block}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.field label{display:block;font-size:12px;font-weight:700;color:#475569;margin:0 0 6px}.field input,.field select,.field textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;background:white}.field textarea{min-height:70px}.muted{color:#64748b;font-size:13px}.item{border-top:1px solid #e2e8f0;padding:13px 0}.pill{display:inline-block;border-radius:30px;background:#dbeafe;color:#1e40af;padding:4px 9px;font-size:11px;font-weight:700}.hidden{display:none!important}.login{max-width:390px;margin:12vh auto;padding:22px}.login input{width:100%;padding:12px;margin:7px 0 12px;border:1px solid #cbd5e1;border-radius:8px}.wide{width:100%}h2{font-size:18px;margin:0 0 14px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.notice{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:10px;border-radius:9px;font-size:13px}
+</style>
+</head>
+<body>
+<section id="loginGate" class="card login">
+<h2>TAXI CLUB OG</h2><p class="muted">Duty Panel Login</p>
+<label>Admin ID</label><input id="loginId" autocomplete="username">
+<label>Password</label><input id="loginPassword" type="password" autocomplete="current-password">
+<button class="wide" onclick="adminLogin()">LOGIN</button><p id="loginError" class="muted" style="color:#b91c1c;display:none">Login details சரிபார்க்கவும்.</p>
+</section>
+<div id="panel" class="hidden">
+<header class="top"><div><h1>TAXI CLUB OG</h1><small>Simple Duty Management Panel</small></div><div class="actions"><button class="danger" onclick="lockPanel()">BLOCK / LOCK PANEL</button></div></header>
+<main class="wrap">
+<div class="notice">இந்த panel-ல் Duty details மற்றும் Duty rate மட்டும். Payment, wallet, penalty, registration அல்லது driver approval வசதிகள் இல்லை.</div>
+<div class="nav">
+<button onclick="showPage('dashboard')">Dashboard</button><button onclick="showPage('create')">Create Duty</button><button onclick="showPage('open')">Open Duties</button><button onclick="showPage('accepted')">Accepted / On Trip</button><button onclick="showPage('completed')">Completed</button><button class="secondary" onclick="logout()">Logout</button>
+</div>
+<div id="app"></div>
+</main></div>
+<script>
+const ADMIN_ID="7708988625", ADMIN_PASSWORD="vijay8978";
+const LOGIN_KEY="taxi_club_simple_duty_login_v1";
+function showLogin(){document.getElementById('loginGate').classList.remove('hidden');document.getElementById('panel').classList.add('hidden')}
+function showPanel(){document.getElementById('loginGate').classList.add('hidden');document.getElementById('panel').classList.remove('hidden');if(window.startPanel)window.startPanel()}
+function adminLogin(){if(document.getElementById('loginId').value.trim()===ADMIN_ID&&document.getElementById('loginPassword').value===ADMIN_PASSWORD){localStorage.setItem(LOGIN_KEY,'1');document.getElementById('loginError').style.display='none';showPanel()}else{document.getElementById('loginError').style.display='block'}}
+function lockPanel(){if(confirm('இந்த panel-ஐ இப்போது BLOCK / LOCK செய்யவா? மீண்டும் திறக்க Admin Login தேவைப்படும்.')){localStorage.removeItem(LOGIN_KEY);if(window.stopPanel)window.stopPanel();showLogin();document.getElementById('loginPassword').value=''}}
+function logout(){localStorage.removeItem(LOGIN_KEY);if(window.stopPanel)window.stopPanel();showLogin()}
+if(localStorage.getItem(LOGIN_KEY)==='1')showPanel();
+</script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
+import{getFirestore,collection,addDoc,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyCXOKF-5BEE_qqZWuO08A_Dks4F0b-3q8",authDomain:"taxi-club-og-driver.firebaseapp.com",projectId:"taxi-club-og-driver",storageBucket:"taxi-club-og-driver.firebasestorage.app",messagingSenderId:"319131350971",appId:"1:319131350971:web:922a1bb441b4f63823769e",measurementId:"G-FY2SEGK4WG"});
+const db=getFirestore(app);let drivers=[],duties=[],unD=null,unR=null,page='dashboard';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function status(d){return String(d.status||'OPEN').toUpperCase()}
+function render(){
+const open=duties.filter(d=>status(d)==='OPEN'),accepted=duties.filter(d=>['ACCEPTED','STARTED'].includes(status(d))||String(d.tripStatus||'').toUpperCase()==='STARTED'),completed=duties.filter(d=>status(d)==='COMPLETED'||String(d.tripStatus||'').toUpperCase()==='COMPLETED');
+if(page==='dashboard')$('app').innerHTML=`<div class="stats"><div class="stat"><b>${open.length}</b><span>OPEN DUTIES</span></div><div class="stat"><b>${accepted.length}</b><span>ACCEPTED / ON TRIP</span></div><div class="stat"><b>${completed.length}</b><span>COMPLETED</span></div><div class="stat"><b>${drivers.length}</b><span>DRIVER RECORDS</span></div></div><div class="card"><h2>Duty Overview</h2><p class="muted">இந்த panel-ல் உருவாக்கும் duties, அதே Firebase duties collection-ல் சேமிக்கப்படும்.</p></div>`;
+else if(page==='create')$('app').innerHTML=`<div class="card"><h2>Create New Duty</h2><form id="dutyForm"><div class="grid">
+<div class="field"><label>Duty Type</label><select id="dutyType"><option>AIRPORT PICKUP / DROP</option><option>ONE WAY</option><option>ROUND TRIP</option><option>LOCAL RENTAL</option><option>OUTSTATION</option></select></div>
+<div class="field"><label>Vehicle</label><select id="vehicle"><option>MINI /SEDAN</option><option>SEDAN</option><option>SUV</option><option>INNOVA</option><option>INNOVA CRISTA</option></select></div>
+<div class="field"><label>Pickup Address</label><input id="pickup" required></div><div class="field"><label>Drop Address</label><input id="drop"></div>
+<div class="field"><label>Date</label><input id="date" type="date" required></div><div class="field"><label>Time</label><input id="time" type="time" required></div>
+<div class="field"><label>KM</label><input id="km" type="number" min="1" required></div><div class="field"><label>Duty Rate (₹)</label><input id="amount" type="number" min="0" required></div>
+<div class="field"><label>Rental Hours (Local Rental only)</label><input id="rentalHours" type="number" min="1"></div>
+<div class="field"><label>Customer Name (optional)</label><input id="customerName"></div><div class="field"><label>Customer Mobile (optional)</label><input id="customerMobile" type="tel"></div>
+<div class="field"><label>Special Note (optional)</label><textarea id="specialService"></textarea></div></div><div class="actions"><button type="submit">SAVE DUTY</button></div></form></div>`;
+else{
+let arr=page==='open'?open:page==='accepted'?accepted:completed;
+$('app').innerHTML='<div class="card"><h2>'+({open:'Open Duties',accepted:'Accepted / On Trip',completed:'Completed Duties'}[page])+'</h2>'+ (arr.length?arr.map(d=>'<div class="item"><span class="pill">'+esc(status(d))+'</span><p><b>'+esc(d.pickup||'')+'</b> → <b>'+esc(d.drop||'')+'</b></p><p class="muted">'+esc(d.date||'')+' • '+esc(d.time||'')+' • '+esc(d.vehicle||'')+' • '+esc(d.km||'')+' KM</p><p><b>Rate: ₹'+esc(d.amount??'')+'</b></p><p class="muted">Driver: '+esc(d.driverName||d.acceptedBy||'Not assigned')+' '+esc(d.driverMobile||'')+'</p></div>').join(''):'<p class="muted">No duties found.</p>')+'</div>';
+}
+const f=$('dutyForm');if(f)f.addEventListener('submit',createDuty);
+}
+async function createDuty(e){e.preventDefault();let type=$('dutyType').value,pickup=$('pickup').value.trim(),drop=$('drop').value.trim(),date=$('date').value,time=$('time').value,km=Number($('km').value),amount=Number($('amount').value),rentalHours=Number($('rentalHours').value||0);
+if(!pickup||!date||!time||!km||amount<0||(type!=='LOCAL RENTAL'&&!drop)){alert('Pickup, Drop, Date, Time, KM, Rate சரிபார்க்கவும்.');return}if(type==='LOCAL RENTAL'&&rentalHours<1){alert('Local Rental-க்கு Hours கொடுக்கவும்.');return}
+try{await addDoc(collection(db,'duties'),{dutyType:type,rentalHours:type==='LOCAL RENTAL'?rentalHours:0,pickup,drop,date,time,vehicle:$('vehicle').value,km,amount,customerName:$('customerName').value.trim(),customerMobile:$('customerMobile').value.trim(),specialService:$('specialService').value.trim(),note:$('specialService').value.trim(),status:'OPEN',acceptedBy:'',acceptedDriverId:'',acceptedByUid:'',driverId:'',driverName:'',driverMobile:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});alert('Duty saved successfully');page='open';render()}catch(err){alert('Duty save failed: '+err.message)}}
+window.startPanel=()=>{if(unD)unD();if(unR)unR();unD=onSnapshot(collection(db,'duties'),s=>{duties=s.docs.map(x=>({id:x.id,...x.data()}));render()},e=>alert('Duty read error: '+e.message));unR=onSnapshot(collection(db,'drivers'),s=>{drivers=s.docs.map(x=>({id:x.id,...x.data()}));render()},e=>console.warn(e));render()};
+window.stopPanel=()=>{if(unD)unD();if(unR)unR();unD=unR=null};
+window.showPage=p=>{page=p;render()};
+</script>
+</body></html>
