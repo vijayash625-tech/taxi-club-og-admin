@@ -271,6 +271,7 @@ let duties=[];
 let history=[];
 let tripRecords=[];
 let walletTransactions=[];
+let panelActivity=[];
 let unDrivers=null;
 let unDuties=null;
 
@@ -1603,6 +1604,7 @@ function startListeners(){
   onSnapshot(collection(db,"trips"),snap=>{tripRecords=snap.docs.map(x=>({id:x.id,...x.data()}));render();},err=>console.error("Trips:",err));
 
   onSnapshot(collection(db,"wallet_transactions"),snap=>{walletTransactions=snap.docs.map(x=>({id:x.id,...x.data()}));render();},err=>console.error("Wallet transactions:",err));
+  onSnapshot(collection(db,"panel_activity"),snap=>{panelActivity=snap.docs.map(x=>({id:x.id,...x.data()}));render();},err=>console.error("Panel activity:",err));
 }
 
 window.showOperatorAdmin=renderOperatorAdmin;
