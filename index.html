@@ -133,23 +133,70 @@ body{background:radial-gradient(circle at 0% 0%,#e7f4ff 0,#f7f9ff 28%,transparen
 <style>
 </style>
 <style>#adminUniversalBack{position:fixed;left:14px;bottom:96px;z-index:2147483647;display:none;align-items:center;justify-content:center;border:0;border-radius:999px;padding:14px 20px;background:linear-gradient(135deg,#334ed6,#7651e8);color:#fff;font-size:15px;font-weight:900;box-shadow:0 8px 24px #26345b55;cursor:pointer}#adminUniversalBack:active{transform:scale(.97)}</style>
+<style>
+/* PREMIUM ADMIN LOGIN — visual-only refresh; authentication IDs and handlers unchanged */
+#loginGate{isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 15% 15%,#253d70 0,transparent 40%),radial-gradient(ellipse at 90% 90%,#3a235f 0,transparent 38%),linear-gradient(145deg,#071326 0%,#0b1932 48%,#10142c 100%);padding:24px}
+.loginGlow{position:absolute;z-index:-1;border-radius:50%;filter:blur(2px);pointer-events:none}
+.loginGlowOne{width:280px;height:280px;top:-130px;right:-80px;background:radial-gradient(circle,#d7a83e38,transparent 70%)}
+.loginGlowTwo{width:340px;height:340px;bottom:-180px;left:-120px;background:radial-gradient(circle,#7655df38,transparent 70%)}
+.loginBox{width:min(440px,100%);position:relative;padding:34px 30px 26px;border:1px solid #ffffff20;border-radius:30px;background:linear-gradient(155deg,rgba(20,35,62,.97),rgba(10,20,39,.98));box-shadow:0 30px 90px #0008,0 0 0 1px #d8ad4a12;backdrop-filter:blur(18px);color:#fff}
+.loginBrandMark{width:82px;height:82px;margin:0 auto 13px;border-radius:25px;display:grid;place-items:center;background:linear-gradient(145deg,#1c3157,#0c1b35);border:1px solid #f2c45b88;box-shadow:0 10px 30px #0006,inset 0 0 22px #f2c45b14}
+.loginBrandMark svg{width:66px;height:66px}
+.loginBrandName{text-align:center;font-size:25px;font-weight:950;letter-spacing:1.1px;color:#fff}
+.loginBrandName strong{color:#f7c65b}
+.loginEyebrow{text-align:center;margin-top:6px;color:#c9a95e;font-size:10px;font-weight:900;letter-spacing:2.4px}
+.loginDivider{height:1px;margin:23px 0;background:linear-gradient(90deg,transparent,#e3bb63aa,transparent)}
+.loginBox h2{text-align:left;margin:0;font-size:25px;letter-spacing:-.6px;color:#fff}
+.loginIntro{text-align:left!important;color:#aebbd0!important;font-size:13px!important;margin:7px 0 23px!important}
+.loginBox label{display:block;margin:15px 0 8px;color:#c9d3e5;font-size:10px;font-weight:900;letter-spacing:1.4px}
+.loginInputWrap{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 15px;border:1px solid #ffffff20;border-radius:15px;background:#071326a8;transition:.2s}
+.loginInputWrap:focus-within{border-color:#e7bd5c;box-shadow:0 0 0 3px #e7bd5c20}
+.loginInputWrap>span{width:20px;text-align:center;color:#e8c36d;font-size:17px}
+.loginInputWrap input{width:100%;min-width:0;padding:15px 0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#fff!important;font-size:14px}
+.loginInputWrap input::placeholder{color:#7f8da5}
+.loginBtn{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:23px;padding:16px 18px;border-radius:15px;background:linear-gradient(110deg,#d39a35,#f4d477 52%,#c98a26);color:#101a2d;font-size:13px;font-weight:950;letter-spacing:1px;box-shadow:0 10px 26px #c98a2640;transition:transform .18s,box-shadow .18s}
+.loginBtn:active{transform:scale(.985);box-shadow:0 5px 14px #c98a2630}
+.loginBtn span{font-size:20px;line-height:12px}
+.loginError{color:#ffb9c5;background:#512033;border:1px solid #f06b8a55;border-radius:12px;padding:11px;margin-top:12px;font-size:12px}
+.loginSecurity{margin-top:23px;text-align:center;color:#8494ad;font-size:9px;font-weight:900;letter-spacing:1.1px}
+.loginSecurity span{color:#45d5a2;margin-right:6px}.loginSecurity i{font-style:normal;color:#d7b45e;margin:0 5px}
+@media(max-width:420px){#loginGate{padding:17px}.loginBox{padding:28px 22px 22px;border-radius:25px}.loginBrandName{font-size:23px}}
+/* Consistent premium touch across existing screens without changing page logic */
+.field input,.field select,.field textarea,.search-row input,.ocrField input,.ocrField select,.ocrField textarea{border-radius:14px;min-height:48px}
+.btn,.actions .btn,.quickBtn,.homeAction{transition:transform .16s ease,box-shadow .16s ease}
+.btn:active,.quickBtn:active,.homeAction:active{transform:scale(.985)}
+.card,.driver,.duty,.stat{border-radius:20px}
+</style>
+
 </head>
 <body>
 
 <div id="loginGate">
-  <div class="loginBox">
-    <div class="loginLogo">🚕</div>
-    <h2>TAXI CLUB OG</h2>
-    <p>ADMIN PANEL • Secure Login</p>
-    <label>ADMIN ID</label>
-    <input id="loginId" type="text" autocomplete="username" placeholder="Enter Admin ID">
-    <label>PASSWORD</label>
-    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter Password"
-           onkeydown="if(event.key==='Enter')adminLogin()">
-    <button class="loginBtn" onclick="adminLogin()">🔐 LOGIN TO ADMIN PANEL</button>
+  <div class="loginGlow loginGlowOne"></div><div class="loginGlow loginGlowTwo"></div>
+  <section class="loginBox">
+    <div class="loginBrandMark" aria-label="TAXI CLUB OG logo">
+      <svg viewBox="0 0 100 100" role="img" aria-hidden="true">
+        <path d="M17 62h66l-5-18c-2-7-7-11-15-11H37c-8 0-13 4-16 11l-4 18Z" fill="none" stroke="#f7c65b" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M29 43h42l7 15H22l7-15Z" fill="#f7c65b" opacity=".95"/>
+        <path d="M10 64h80v8H10z" rx="4" fill="#f7c65b"/>
+        <circle cx="29" cy="73" r="8" fill="#09162d" stroke="#f7c65b" stroke-width="4"/>
+        <circle cx="71" cy="73" r="8" fill="#09162d" stroke="#f7c65b" stroke-width="4"/>
+        <path d="M50 9 57 28 77 30 62 43 66 62 50 51 34 62 38 43 23 30 43 28Z" fill="#f7c65b" opacity=".96"/>
+      </svg>
+    </div>
+    <div class="loginBrandName">TAXI CLUB <strong>OG</strong></div>
+    <div class="loginEyebrow">ADMIN CONTROL CENTER</div>
+    <div class="loginDivider"></div>
+    <h2>Welcome Back</h2>
+    <p class="loginIntro">Sign in to manage your fleet and operations</p>
+    <label for="loginId">ADMIN ID</label>
+    <div class="loginInputWrap"><span>▣</span><input id="loginId" type="text" autocomplete="username" placeholder="Enter your Admin ID"></div>
+    <label for="loginPassword">PASSWORD</label>
+    <div class="loginInputWrap"><span>⌑</span><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" onkeydown="if(event.key==='Enter')adminLogin()"></div>
+    <button class="loginBtn" onclick="adminLogin()">SECURE LOGIN <span>→</span></button>
     <div id="loginError" class="loginError">Invalid Admin ID or Password</div>
-    <p class="loginHint">Admin access only</p>
-  </div>
+    <div class="loginSecurity"><span>●</span> SECURE ADMIN ACCESS <i>•</i> TAXI CLUB OG</div>
+  </section>
 </div>
 
 <header class="top">
